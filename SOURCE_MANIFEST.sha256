@@ -41,7 +41,7 @@ de7e1b41e09549518157aba118fb371b76d7be30f3c13a460a815ef21f14cc42  ./docker/openc
 eb86dbe9270db78b2daff06fa76b1bba9995b69455554e3c6ca5616e34e50e10  ./docker/openclaw-personal-assistant-plugin/runtime.js
 60cc66c9c2c3256471962f5e2ac4feaf16f5702fea589557d1b05b7d256edb3c  ./docker/openclaw-personal-assistant-plugin/setup-launch.html
 319e05e8d2bbd7af9a8f3ae815b192aebab4d308d38515c1801e6ed2bc20cbf0  ./docker/openclaw-personal-assistant-plugin/setup-ui-auth.js
-619a13efe2384082357ba19f343c96591f7e5d7f211f2e4ea2c04cc055b08972  ./docker/openclaw-personal-assistant-plugin/setup-ui-browser.js
+5ce2f55d210c54f47724fdd05c332b0539544a738a0f62ab7478328f348dc8dc  ./docker/openclaw-personal-assistant-plugin/setup-ui-browser.js
 74fbee456f7f107d7dc276df856235d7603bf8cc504e4862bb0491aacb7a06da  ./docker/openclaw-personal-assistant-plugin/setup-ui.css
 593a9cef9511afdaea0792dabe8e22053e1015d2cfa4ae74578781104f048827  ./docker/openclaw-personal-assistant-plugin/setup-ui.html
 486aaa4bd98b77500c74e1a3200ca037c30015021a0244a1d14627d08ae45d63  ./docker/openclaw-personal-assistant-plugin/setup-ui.js
@@ -219,7 +219,7 @@ bd864419b42cf1774667121294d3707228cffff1590d498a814922179144c5ee  ./docs/archite
 755d0ad19c1948bb79295fe3e21ca280765ab7ca0d58e069111088c31ed3786f  ./docs/architecture/adr/README.md
 b0d6fa450fbf3ecd7ef78d04cdddf814557e586214fc10dad352f308119676d9  ./docs/architecture/clamd-operating-budget-m14.json
 d27b02d1ed286794ce453b80b4911bcbf476dfb08d005437510e5419f237203c  ./docs/architecture/compatibility-policy.json
-ae21f693ca488870f8aefccb53bab7ed7e330daf781f5edd6e1c40119a32c691  ./docs/architecture/component-inventory.json
+7dd6f6756e73a838089053492b8267fb31deb4244d057f644b2f4674b5bf2816  ./docs/architecture/component-inventory.json
 02924bbd2312bc68517d7a577e9461836aaa2d706381bc0994cfd81b7a6341ba  ./docs/architecture/external-components.json
 1f707ea0d3c63cf76a35d64fd62988a6f59c1c5e73fe7a09fe62fdb7901a919c  ./docs/architecture/image-baseline-m7.json
 b397cdaa70d5dbcd4bfd22ed503433570b67bb978059bd5916e8793d173807c3  ./docs/architecture/legacy-decisions.json
@@ -614,7 +614,7 @@ e762dfaa556230e9f436b8c3433ddc550bc9b073400c66eb5b81d014fd350191  ./tests/integr
 0b840556cb005672678b54c67ddd0879f7cbddb6b8727f1ce06c9a9f4dcb163f  ./tests/integration/m8/writer_probe.py
 47577946a92d066d3634680b715bd6b6f6c3399f16673fdbbd7c3ec6cabe0e5a  ./tests/mypy-baseline.json
 024889f72e0617d84367cd5a237fedec60027898d047cfdceea92d6489caab61  ./tests/nextcloud_setup_ui.test.mjs
-f31f084837ae1680444bae0b402d306afc75f4926cf1487ab022074dfc83e697  ./tests/nextcloud_setup_ui_browser.test.mjs
+8a537ce163d7dae2729cb02d66865a384b5dd8509b08a94e42307ea1f1f5bf23  ./tests/nextcloud_setup_ui_browser.test.mjs
 d701886a906684c6d1d73f3b79dec0ccd7aba3bd4ea03104f7900d6370aada1a  ./tests/ruff-baseline.json
 806a719d1c35c297cd5cdc15ae85a22ef13d24c85f6824ad09b98e263b5f6608  ./tests/test-baseline.json
 2d54571dbc74ad41bae36f9d2fa696ed84e215c9a42289dc9ec2ca0ac55c8df6  ./tests/test_action_completion_m15.py

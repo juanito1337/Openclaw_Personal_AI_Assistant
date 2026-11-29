@@ -326,6 +326,7 @@ test("folder overview keeps persisted successful subfolder checks separate from 
       assert.match(card.textContent, /42 serverseitig mit Datei-Erstellrecht/);
       assert.match(card.textContent, /1 für den Agenten lesbar.*1 mit Datei-Erstellrecht/);
       assert.doesNotMatch(card.textContent, /42 für den Agenten/);
+      assert.doesNotMatch(card.textContent, /1 erkannt/);
     }
   });
 });

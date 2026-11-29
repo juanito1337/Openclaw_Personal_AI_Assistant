@@ -321,7 +321,7 @@ function renderPermissionCard(domain, title, component, current, summary, readAg
   const target = setOverviewCard(domain, displayState, label);
   if (accountEvidence === "fresh" && !access.blocked) appendFileBrowse(target, browse, browseState);
   if (counts) {
-    const total = [`${counts.known} erkannt`,
+    const total = [isFiles && browse ? "" : `${counts.known} erkannt`,
       validOverviewCount(check.readable) && !access.blocked ? `${check.readable} serverseitig lesbar` : "",
       `${counts.selected} ausgewählt${current.access.mode === "legacy" ? " (Altbestand)" : ""}`].filter(Boolean);
     target.append(node("p", total.join(" · ")));
