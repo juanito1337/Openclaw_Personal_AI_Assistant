@@ -14,7 +14,7 @@ import stat
 import tempfile
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -28,6 +28,8 @@ from .nextcloud_access import collection_resource_id as collection_resource_id
 
 MAX_CONNECTION_BYTES = 4 * 1024 * 1024
 CONNECTION_FILENAME = "connection.json"
+FOLDER_OBSERVATIONS_FILENAME = "folder-observations.json"
+MAX_FOLDER_OBSERVATION_BYTES = 64 * 1024
 
 
 def connection_directory() -> Path | None:
@@ -233,6 +235,33 @@ class ConnectionStore:
     def read(self) -> dict[str, Any] | None:
         return self.snapshot().connection
 
+    def folder_observations(
+        self,
+        expected_revision: str,
+        *,
+        update: Callable[[dict | None], dict] | None = None,
+    ) -> dict | None:
+        """Read or atomically update diagnostics independently of the authority record."""
+        with self._locked(shared=update is None) as token:
+            current = self._snapshot(token).connection
+            if (current or {}).get("revision") != expected_revision:
+                raise ConnectionError("nextcloud-connection-conflict")
+            try:
+                observed = _read_json(
+                    self.directory / FOLDER_OBSERVATIONS_FILENAME, limit=MAX_FOLDER_OBSERVATION_BYTES
+                )
+            except ConnectionError:
+                if update is None:
+                    raise
+                observed = {}
+            if update is not None:
+                observed = update(observed)
+                encoded = _encoded(observed)
+                if len(encoded) > MAX_FOLDER_OBSERVATION_BYTES:
+                    raise ConnectionError("nextcloud-folder-observations-too-large")
+                self._publish(FOLDER_OBSERVATIONS_FILENAME, encoded)
+            return observed
+
     @contextmanager
     def admit(self, expected_binding):
         """Hold through one remote request or the release of one local answer."""
@@ -270,6 +299,7 @@ class ConnectionStore:
         expected_revision: str,
         expected_policy_revision: str | None = None,
         confirm_account_root: bool = False,
+        reset_folder_observations: bool = False,
     ) -> dict[str, Any]:
         with self._locked() as token:
             snapshot = self._snapshot(token)
@@ -291,6 +321,20 @@ class ConnectionStore:
             elif supplied is not None or value.get("schema_version") == 2:
                 raise ConnectionError("policy-integrity-error")
             _validate_connection(candidate)
+            verification = (
+                "server_url", "user_id", "login_name", "app_password", "expected_ips", "last_verified_at",
+            )
+            if (
+                not reset_folder_observations and current is not None
+                and all(current.get(field) == candidate.get(field) for field in verification)
+                and current["discovery_snapshot"].get("checked_at")
+                == candidate["discovery_snapshot"].get("checked_at")
+            ):
+                candidate["folder_observation_epoch"] = current.get(
+                    "folder_observation_epoch", current["revision"]
+                )
+            else:
+                candidate["folder_observation_epoch"] = candidate["revision"]
             connection_resources(candidate)
             encoded = _encoded(candidate)
             if len(encoded) > MAX_CONNECTION_BYTES:

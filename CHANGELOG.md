@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Die Nextcloud-Dateiuebersicht beruecksichtigt einzeln gepruefte Unterordner
+  sofort und nach dem Neuladen. Sie trennt erfolgreiche, ungepruefte,
+  fehlgeschlagene und veraltete Ordnerpruefungen von den Agentenfreigaben.
+  Konto- und Ordneridentitaet sowie Pruefalter begrenzen den gespeicherten
+  Diagnosebestand; eine erneute Ressourcenerkennung setzt ihn zurueck.
+  Begrenzte Ziellisten veraendern nicht die Vollstaendigkeit der Ordnerpruefung.
+
 - Die Nextcloud-Einrichtung buendelt Verbindung, Konto, Kalender,
   Aufgabenlisten, Adressbuecher, Dateien und Talk in der ersten Ansicht.
   Serveradresse und Anmeldedaten lassen sich dort bearbeiten; gespeicherte

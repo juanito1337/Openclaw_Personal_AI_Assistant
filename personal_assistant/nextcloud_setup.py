@@ -54,6 +54,7 @@ from .nextcloud_setup_access import (
     status_view,
     updated_connection,
 )
+from .nextcloud_setup_folders import FolderObservations
 from .setup_operator_proof import OperatorProofVerifier
 
 MAX_BODY = 64 * 1024
@@ -234,6 +235,7 @@ class NextcloudSetupService:
         self.flows: dict[str, SetupFlow] = {}
         self.lock = threading.RLock()
         self.access = AccessEditor(self)
+        self.folder_observations = FolderObservations(store, self._freshness, lambda: self.wall_clock())
 
     def _prune(self) -> None:
         self.access.prune()
@@ -308,7 +310,10 @@ class NextcloudSetupService:
                 result["refresh_failure"] = failure
             result["last_verified_at"] = connection.get("last_verified_at", "")
             result["status_source"] = "last-verified-setup"
-            result = bound_status(_redact_operator_view(result, connection["app_password"]), offset)
+            result = _redact_operator_view(result, connection["app_password"])
+            if overview := result["access"].get("overview"):
+                overview["file_browse"] = self.folder_observations.summary(connection, failure)
+            result = bound_status(result, offset)
         return result
 
     def account_failure(self, snap):
@@ -572,7 +577,8 @@ class NextcloudSetupService:
                     "last_verified_at": datetime.now(UTC).isoformat(),
                 }
                 self.store.save(
-                    updated_connection(self.store.snapshot(), updated), expected_revision=revision
+                    updated_connection(self.store.snapshot(), updated), expected_revision=revision,
+                    reset_folder_observations=True,
                 )
                 self.refresh_failure = None
                 return self.status()
@@ -590,11 +596,15 @@ class NextcloudSetupService:
                 except ValueError:
                     raise OnboardingError("invalid-parameters") from None
                 self.access.opening(current, path)
+                folders = row = None
                 try:
                     folders = discover_folders(self._transport(current), self._credentials(current), path)
                     row = self.access.opened(snapshot, path, folders)
                 finally:
                     established = self.access.observe_folder(snapshot, path)
+                    file_browse = self.folder_observations.record(
+                        established.connection, path, folders, row, self.account_failure(established)
+                    )
                 if row:
                     self.access.present_rows(established, [row])
                     folders["access_row"] = row
@@ -604,7 +614,10 @@ class NextcloudSetupService:
                     revision=established.connection["revision"],
                     diagnostics_freshness=self._freshness(folders.get("checked_at")),
                 )
-                return _redact_operator_view(folders, current["app_password"])
+                result = _redact_operator_view(folders, current["app_password"])
+                if file_browse is not None:
+                    result["file_browse"] = file_browse
+                return result
             if operation == "talk.participants":
                 current = self._connection()
                 return _redact_secret(
@@ -637,7 +650,9 @@ class NextcloudSetupService:
         }
         try:
             value = updated_connection(self.store.snapshot(), value)
-            self.store.save(value, expected_revision=pending.expected_revision)
+            self.store.save(
+                value, expected_revision=pending.expected_revision, reset_folder_observations=True
+            )
         finally:
             # An uncertain/conflicted publication is terminal. Status/read-back
             # must establish the result before another explicit setup attempt.
@@ -734,7 +749,8 @@ class NextcloudSetupService:
             "allowed_user_ids": sorted(set(users)),
         }
         updated["last_verified_at"] = datetime.now(UTC).isoformat()
-        self.store.save(updated_connection(self.store.snapshot(), updated), expected_revision=revision)
+        self.store.save(updated_connection(self.store.snapshot(), updated), expected_revision=revision,
+                        reset_folder_observations=True)
         return self.status()
 
 

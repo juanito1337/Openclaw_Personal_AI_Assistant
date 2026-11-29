@@ -2,7 +2,7 @@
   "schema_version": 1,
   "inventory_date": "2026-08-06",
   "source_scope": "all Python modules, shell entrypoints, skills, systemd units, migrations and Markdown documents",
-  "component_count": 652,
+  "component_count": 656,
   "classification_values": [
     "active",
     "compatibility",
@@ -101,7 +101,7 @@
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-11-27T14:45:59+01:00",
+      "last_git_change": "2026-11-28T13:38:34+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -2469,7 +2469,7 @@
         "skills/personal-assistant/references/runtime-security.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-11-22T09:21:55+01:00",
+      "last_git_change": "2026-11-28T13:38:34+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -4891,6 +4891,24 @@
       "test_evidence": [],
       "documentation_evidence": [],
       "line_coverage_percent": null,
+      "last_git_change": "2026-11-28T13:38:34+01:00",
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md",
+      "types": [
+        "document"
+      ],
+      "owner": "Documentation Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [],
+      "line_coverage_percent": null,
       "last_git_change": null,
       "runtime_telemetry": {
         "status": "not-collected",
@@ -4949,6 +4967,26 @@
       "test_evidence": [],
       "documentation_evidence": [
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
+      ],
+      "line_coverage_percent": null,
+      "last_git_change": "2026-11-28T13:38:34+01:00",
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-11-29-nextcloud-folder-overview-design.md",
+      "types": [
+        "document"
+      ],
+      "owner": "Documentation Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [
+        "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md"
       ],
       "line_coverage_percent": null,
       "last_git_change": null,
@@ -6222,7 +6260,8 @@
       "documentation_evidence": [
         "docs/NEXTCLOUD_ACCESS_ROADMAP.md",
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md",
-        "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
+        "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md",
+        "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md"
       ],
       "line_coverage_percent": 9.05,
       "last_git_change": "2026-08-08T11:13:16+02:00",
@@ -7107,7 +7146,7 @@
         "tests/test_clamd_socket_m14.py"
       ],
       "documentation_evidence": [],
-      "line_coverage_percent": 81.36,
+      "line_coverage_percent": 79.66,
       "last_git_change": "2026-11-27T12:02:05+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -7715,7 +7754,8 @@
         "docs/architecture/external-components.json",
         "docs/architecture/upstream-sources.json",
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md",
-        "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
+        "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md",
+        "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md"
       ],
       "line_coverage_percent": 100.0,
       "last_git_change": "2026-08-22T23:19:22+02:00",
@@ -8968,6 +9008,7 @@
         "tests/test_agent_tool_architecture.py",
         "tests/test_calendar_agenda.py",
         "tests/test_nextcloud_access.py",
+        "tests/test_nextcloud_folder_overview.py",
         "tests/test_nextcloud_foreground_access.py",
         "tests/test_nextcloud_local_visibility.py",
         "tests/test_nextcloud_native_binding.py",
@@ -9056,7 +9097,8 @@
       ],
       "documentation_evidence": [
         "docs/NEXTCLOUD_ACCESS_ROADMAP.md",
-        "docs/superpowers/plans/2026-11-22-nextcloud-access.md"
+        "docs/superpowers/plans/2026-11-22-nextcloud-access.md",
+        "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md"
       ],
       "line_coverage_percent": 85.28,
       "last_git_change": "2026-11-22T09:21:55+01:00",
@@ -9169,6 +9211,7 @@
         "tests/test_nextcloud_action_binding.py",
         "tests/test_nextcloud_adapter_access.py",
         "tests/test_nextcloud_connection.py",
+        "tests/test_nextcloud_folder_overview.py",
         "tests/test_nextcloud_foreground_access.py",
         "tests/test_nextcloud_onboarding.py",
         "tests/test_nextcloud_response_bounds.py",
@@ -9199,6 +9242,7 @@
       ],
       "test_evidence": [
         "tests/ruff-baseline.json",
+        "tests/test_nextcloud_folder_overview.py",
         "tests/test_nextcloud_onboarding.py",
         "tests/test_nextcloud_setup.py",
         "tests/test_nextcloud_setup_container.py",
@@ -9207,10 +9251,11 @@
       "documentation_evidence": [
         "docs/NEXTCLOUD_ACCESS_ROADMAP.md",
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md",
-        "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
+        "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md",
+        "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md"
       ],
-      "line_coverage_percent": 82.98,
-      "last_git_change": "2026-11-22T09:21:55+01:00",
+      "line_coverage_percent": 83.14,
+      "last_git_change": "2026-11-28T13:38:34+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -9229,8 +9274,28 @@
       "documentation_evidence": [
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
       ],
-      "line_coverage_percent": 91.42,
-      "last_git_change": "2026-11-22T09:21:55+01:00",
+      "line_coverage_percent": 92.01,
+      "last_git_change": "2026-11-28T13:38:34+01:00",
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
+      "path": "personal_assistant/nextcloud_setup_folders.py",
+      "types": [
+        "python-module"
+      ],
+      "owner": "Core Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [
+        "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md"
+      ],
+      "line_coverage_percent": null,
+      "last_git_change": null,
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -10111,7 +10176,8 @@
         "docs/architecture/external-components.json",
         "docs/architecture/upstream-sources.json",
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md",
-        "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
+        "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md",
+        "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md"
       ],
       "line_coverage_percent": 18.37,
       "last_git_change": "2026-08-06T15:45:31+02:00",
@@ -11724,7 +11790,7 @@
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-11-22T09:21:55+01:00",
+      "last_git_change": "2026-11-28T13:38:34+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -11787,7 +11853,8 @@
         "docs/archive/README_PRE_M1.md",
         "docs/superpowers/plans/2026-11-22-nextcloud-foundation.md",
         "docs/superpowers/plans/2026-11-23-calendar-day-evidence.md",
-        "docs/superpowers/plans/2026-11-23-development-consolidation.md"
+        "docs/superpowers/plans/2026-11-23-development-consolidation.md",
+        "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md"
       ],
       "line_coverage_percent": null,
       "last_git_change": "2026-11-22T09:21:55+01:00",
@@ -15260,6 +15327,26 @@
       "rollback_relevance": "none"
     },
     {
+      "path": "tests/test_nextcloud_folder_overview.py",
+      "types": [
+        "python-module"
+      ],
+      "owner": "Quality Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [
+        "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md"
+      ],
+      "line_coverage_percent": null,
+      "last_git_change": null,
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
       "path": "tests/test_nextcloud_foreground_access.py",
       "types": [
         "python-module"
@@ -15385,7 +15472,7 @@
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-11-22T09:21:55+01:00",
+      "last_git_change": "2026-11-28T13:38:34+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"

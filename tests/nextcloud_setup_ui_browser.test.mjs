@@ -89,6 +89,15 @@ function overviewCurrent() {
 function overviewCards($) {
   return Object.fromEntries(($("overview-cards")?.children || []).map(card => [card.dataset.overviewDomain, card]));
 }
+function folderOverview(current, overrides = {}) {
+  return { schema_version: 1, account_id: current.account_id, connection_revision: current.revision,
+    known: 42, checked: 42, readable: 42, creatable: 42, failed: 0, unchecked: 0, stale: 0,
+    complete: true, truncated: false, freshness: overviewAge(), ...overrides };
+}
+function folderReply(current, file_browse) {
+  return { account_id: current.account_id, source_revision: current.revision, revision: current.revision,
+    path: "Projekte", complete: true, folders: [], access_row: accessRow(accessFolder), file_browse };
+}
 function collection(overrides = {}) {
   return { status: "ok", inventory_complete: true, discovered: 1, checked: 1, readable: 1, failed: 0, skipped: 0,
     checks_complete: true, content_checked: false, scope: "collection-metadata", errors: [], limitations: [], ...overrides };
@@ -301,6 +310,80 @@ test("file overview lists only bounded fresh effective create-file targets with 
     advanceTime(2000);
     assert.doesNotMatch(overviewCards($).files.textContent, /Alt.*Ordner-ID 59|3 mit Datei-Erstellrecht/);
     assert.match(overviewCards($).files.textContent, /Verträge/);
+  });
+});
+
+test("folder overview keeps persisted successful subfolder checks separate from agent rights", async () => {
+  const current = overviewCurrent();
+  current.access.overview.file_browse = folderOverview(current);
+  await withUi({ current }, async ({ $ }) => {
+    for (const reload of [false, true]) {
+      if (reload) await $("reload").trigger("click");
+      const card = overviewCards($).files;
+      assert.equal(card.dataset.state, "ok");
+      assert.match(card.textContent, /Alle erfassten Ordner geprüft/);
+      assert.match(card.textContent, /42 Ordner erfasst.*42 erfolgreich geprüft/);
+      assert.match(card.textContent, /42 serverseitig mit Datei-Erstellrecht/);
+      assert.match(card.textContent, /1 für den Agenten lesbar.*1 mit Datei-Erstellrecht/);
+      assert.doesNotMatch(card.textContent, /42 für den Agenten/);
+    }
+  });
+});
+
+test("same-revision folder results update overview immediately and report the unchecked frontier", async () => {
+  const current = overviewCurrent();
+  let attempts = 0;
+  await withUi({ current, respond: operation => operation === "folders.list" ? folderReply(current,
+    ++attempts === 1 ? folderOverview(current, { known: 3, checked: 2, readable: 2, creatable: 2, unchecked: 1, complete: false })
+      : folderOverview(current, { known: 3, checked: 3, readable: 2, creatable: 2, failed: 1, complete: false })) : undefined }, async ({ $, operations }) => {
+    $("folder-path").value = "Projekte";
+    await $("folder-form").trigger("submit");
+    assert.match(overviewCards($).files.textContent, /3 Ordner erfasst.*2 erfolgreich geprüft.*1 ungeprüft/);
+    assert.equal(overviewCards($).files.dataset.state, "partial");
+    await $("folder-form").trigger("submit");
+    assert.match(overviewCards($).files.textContent, /1 fehlgeschlagen/);
+    assert.doesNotMatch(overviewCards($).files.textContent, /Alle erfassten Ordner geprüft/);
+    assert.deepEqual(operations.map(item => item.operation), ["status", "folders.list", "folders.list"]);
+  });
+});
+
+test("a bounded create-target list does not make complete folder checks incomplete", async () => {
+  const current = overviewCurrent();
+  current.access.overview.file_browse = folderOverview(current);
+  current.access.overview.components.FILES = overviewComponent({ known: 42, selected: 42, readable: 42, creatable: 42 });
+  current.access.overview.file_create_targets_truncated = true;
+  await withUi({ current }, async ({ $ }) => {
+    assert.equal(overviewCards($).files.dataset.state, "ok");
+    assert.match(overviewCards($).files.textContent, /Zielliste gekürzt/);
+  });
+});
+
+test("malformed or mismatched folder summaries cannot claim complete coverage", async () => {
+  for (const changes of [{ account_id: "another" }, { connection_revision: "old" }, { readable: 100 },
+    { checked: "42" }, { creatable: 43 }, { complete: true, unchecked: 1, known: 43 },
+    { complete: true, truncated: true }, { freshness: { ...overviewAge(), checked_at: null } }]) {
+    const current = overviewCurrent();
+    current.access.overview.file_browse = folderOverview(current, changes);
+    await withUi({ current }, async ({ $ }) => {
+      assert.notEqual(overviewCards($).files.dataset.state, "ok");
+      assert.doesNotMatch(overviewCards($).files.textContent, /Alle erfassten Ordner geprüft/);
+    });
+  }
+});
+
+test("folder success expires and a new browse does not renew the account check clock", async () => {
+  const current = overviewCurrent();
+  current.access.overview.file_browse = folderOverview(current, { freshness: overviewAge(86399) });
+  current.diagnostics_freshness = fresh(86398);
+  await withUi({ current, respond: operation => operation === "folders.list" ? folderReply(current, folderOverview(current)) : undefined }, async ({ $, advanceTime }) => {
+    assert.equal(overviewCards($).files.dataset.state, "ok");
+    advanceTime(1100);
+    assert.match(overviewCards($).files.textContent, /veraltet/);
+    await $("folder-form").trigger("submit");
+    assert.equal(overviewCards($).files.dataset.state, "ok");
+    advanceTime(1000);
+    assert.match(overviewCards($).account.textContent, /veraltet/);
+    assert.notEqual(overviewCards($).files.dataset.state, "ok");
   });
 });
 

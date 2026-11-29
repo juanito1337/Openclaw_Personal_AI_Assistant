@@ -60,11 +60,15 @@ Die sechs Karten unter **Zugriff und Status** unterscheiden:
   hat. Eine fehlende Diagnose wird als unbekannt behandelt. **Alle sichtbaren
   Kalender fuer den Agenten lesbar** erscheint nur bei vollstaendiger, aktueller
   Erkennung und passender Einzelpruefung sowie Freigabe aller Sammlungen.
-- **Dateien:** wirksame Rechte zum Erstellen von Dateien und die genau
-  geprueften Ordner mit ihrer Identitaet. Das Recht, Unterordner anzulegen,
-  reicht dafuer nicht. Engere Ordnerregeln behalten Vorrang; ein gepruefter
-  Ordner belegt keinen Zugriff auf alle Unterordner. Eine begrenzte Zielliste
-  wird gekennzeichnet. Die Anzeige fuehrt keinen Probeupload aus.
+- **Dateien:** erfasste Ordner und erfolgreiche, ungepruefte, fehlgeschlagene
+  oder veraltete Einzelpruefungen. **Alle erfassten Ordner geprueft** setzt
+  aktuelle eigene Pruefungen und vollstaendige Auflistungen jeder erfassten
+  Ordnerebene voraus. Daneben stehen die wirksamen Agentenrechte und konkrete
+  Dateiziele mit ihrer Identitaet. Serverseitige Erstellrechte sind keine
+  Agentenfreigabe; das Recht, Unterordner anzulegen, erlaubt noch keine
+  Dateierstellung. Engere Ordnerregeln behalten Vorrang. Eine gekuerzte
+  Zielliste wird gekennzeichnet, macht vollstaendige Ordnerpruefungen aber
+  nicht unvollstaendig. Die Anzeige fuehrt keinen Probeupload aus.
 - **Talk:** gespeicherte Aktivierung, Raum- und Benutzerauswahl sowie die davon
   unabhaengige Workerbeobachtung. Eine Aktivierung allein belegt kein Polling
   und keine Nachrichtenzustellung.
@@ -155,7 +159,16 @@ Die Workerbeobachtung behaelt ihren eigenen Zeitpunkt.
 - **Ordner:** Die erste Auflistung prueft den Kontohauptordner und erfasst seine
   unmittelbaren Unterordner. Sie belegt keinen rekursiven Zugriff auf alle
   Unterordner. **Ordner durchsuchen** prueft den konkret geoeffneten Pfad und
-  zeigt dessen Serverrechte. Dateiinhalte werden nicht heruntergeladen.
+  zeigt dessen Serverrechte. Erfolgreiche eigene Pruefungen zaehlen sofort in
+  der Uebersicht; lediglich aufgelistete Kinder bleiben ungeprueft. Der
+  Diagnosebestand bleibt nach Neuladen oder Dienstneustart erhalten, gilt
+  hoechstens 24 Stunden und umfasst maximal 128 Beobachtungen beziehungsweise
+  64 KiB. Grenzen, fehlende Identitaeten und fehlgeschlagene Nachpruefungen
+  verhindern einen vollstaendigen Erfolgsstatus. Neuere Elternpruefungen
+  verwerfen Belege fuer entfernte oder ersetzte Kinder samt Nachkommen.
+  Konto-/Zugangsdatenwechsel und **Ressourcen neu erkennen** setzen diesen
+  Bestand zurueck. Er erweitert keine Agentenrechte. Dateiinhalte werden nicht
+  heruntergeladen.
 - **Talk:** Capability-Antwort, authentisierter Zugriff auf die Raum-API und
   sichtbare Raeume mit ihren angekuendigten Senderechten werden getrennt
   ausgewertet. Der Check liest Raummetadaten, keine Chatnachrichten.

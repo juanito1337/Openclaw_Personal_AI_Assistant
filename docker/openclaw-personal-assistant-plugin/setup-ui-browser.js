@@ -4,7 +4,7 @@ import { createSetupGateway } from "./setup-ui-auth.js";
 const $ = id => document.getElementById(id);
 const state = { authenticated: false, busy: false, current: null, flow: null, ready: null, participantRooms: "" };
 let gateway, talkExpiryTimer, diagnosticsExpiryTimer, folderExpiryTimer, showDiagnostics, showFolder;
-let talkReceivedAt = 0, overviewReceivedAt = 0, overviewExpiryTimer, overviewRefreshState;
+let talkReceivedAt = 0, overviewReceivedAt = 0, fileBrowseReceivedAt = 0, overviewExpiryTimer, overviewRefreshState;
 const access = { edits: new Map(), inspectedFolders: new Map(), rows: [], preview: null, blocked: false };
 let accessExpiryTimer, rightsExpiryTimer;
 function node(tag, text, className) {
@@ -183,6 +183,32 @@ function overviewPermissions(summary, component) {
     || !validOverviewFreshness(counts.freshness)) return null;
   return counts;
 }
+function fileBrowseSummary(summary) {
+  const result = summary?.file_browse;
+  if (result?.schema_version !== 1 || result.account_id !== summary.account_id
+    || result.connection_revision !== summary.connection_revision
+    || !["known", "checked", "readable", "creatable", "failed", "unchecked", "stale"].every(key => validOverviewCount(result[key]))
+    || result.known !== result.readable + result.failed + result.unchecked + result.stale
+    || result.checked !== result.readable + result.failed || result.creatable > result.readable
+    || typeof result.complete !== "boolean" || typeof result.truncated !== "boolean"
+    || !validOverviewFreshness(result.freshness)
+    || (result.complete && (result.failed || result.unchecked || result.stale || result.truncated || result.freshness.state !== "fresh"))) return null;
+  return result;
+}
+function appendFileBrowse(target, browse, freshness) {
+  if (!browse) return;
+  const facts = [`${browse.known} Ordner erfasst`];
+  if (freshness === "fresh") {
+    facts.push(`${browse.readable} erfolgreich geprüft`);
+    if (browse.failed) facts.push(`${browse.failed} fehlgeschlagen`);
+    if (browse.unchecked) facts.push(`${browse.unchecked} ungeprüft`);
+    if (browse.stale) facts.push(`${browse.stale} veraltet`);
+  }
+  target.append(node("p", facts.join(" · ")));
+  if (freshness === "fresh") target.append(node("p", `${browse.creatable} serverseitig mit Datei-Erstellrecht · Agentenfreigaben separat ausgewiesen`, "muted"));
+  if (browse.truncated) target.append(node("p", "Ordner-Prüfstand begrenzt; weitere Ordner bleiben ungeprüft.", "muted"));
+  appendOverviewTime(target, "Ältester Ordner-Prüfstand", browse.freshness.checked_at);
+}
 function overviewConnectionState(current) {
   if (!state.authenticated) return "disconnected";
   if (!current) return "unknown";
@@ -249,7 +275,7 @@ function appendCreateTargets(target, files) {
       rest.append(node("summary", `Weitere geprüfte Ziele (${items.length - 2})`), list);
       list.append(...items.slice(2)); target.append(rest);
     }
-    target.append(node("p", "Unterordner separat prüfen. Engere Regeln können Zugriff begrenzen.", "muted"));
+    target.append(node("p", "Agentenrechte gelten für diese Ziele. Engere Regeln können Unterordner begrenzen.", "muted"));
   }
   if (files.capped || files.expired) {
     const limitation = [files.capped ? "Zielliste gekürzt" : "", files.expired ? "Zielprüfungen veraltet" : ""].filter(Boolean).join(" · ");
@@ -264,11 +290,15 @@ function renderPermissionCard(domain, title, component, current, summary, readAg
     && readAge(current.preview.checked_at, current.diagnostics_freshness).state === "fresh";
   const accountEvidence = clippedDiagnostics ? "fresh" : accountState;
   const isFiles = domain === "files", files = isFiles ? fileCreateTargets(summary, counts, readAge, accountEvidence) : null;
+  const hasBrowse = isFiles && summary && Object.hasOwn(summary, "file_browse");
+  const browse = isFiles ? fileBrowseSummary(summary) : null;
+  const browseState = browse && readAge(browse.freshness.checked_at, browse.freshness, fileBrowseReceivedAt).state;
   const check = current?.connected && !isFiles ? overviewCollectionCheck(domain, current, readAge, accountState) : {};
   const measured = counts && readAge(counts.freshness.checked_at, counts.freshness).state;
-  const stateName = accountEvidence !== "fresh" ? accountEvidence : access.blocked ? "unknown" : check.state || measured || "unknown";
-  const complete = !clippedDiagnostics && counts?.complete && (isFiles ? files && !files.capped && !files.expired
-    : check.complete && check.discovered === counts.known);
+  const stateName = accountEvidence !== "fresh" ? accountEvidence : access.blocked ? "unknown"
+    : hasBrowse ? browseState || "unknown" : check.state || measured || "unknown";
+  const complete = !clippedDiagnostics && (isFiles ? files && !files.expired && (hasBrowse ? browse?.complete : counts?.complete)
+    : counts?.complete && check.complete && check.discovered === counts.known);
   let label = overviewLabels[stateName];
   let displayState = stateName;
   if (stateName === "fresh") {
@@ -279,6 +309,8 @@ function renderPermissionCard(domain, title, component, current, summary, readAg
       displayState = "empty"; label = `Keine sichtbaren ${title} gefunden`;
     } else if (complete && counts.blocked === 0 && !isFiles && counts.known === counts.readable && check.readable === counts.known) {
       displayState = "ok"; label = `Alle sichtbaren ${title} für den Agenten lesbar`;
+    } else if (complete && isFiles && browse) {
+      displayState = "ok"; label = "Alle erfassten Ordner geprüft";
     } else if (complete && isFiles && files.scopes.length) {
       displayState = "ok"; label = "Dateierstellung für geprüfte Ordner erlaubt";
     } else if (complete && counts.selected === 0) {
@@ -287,12 +319,13 @@ function renderPermissionCard(domain, title, component, current, summary, readAg
     else if (complete) label = isFiles ? "Keine bestätigten Ziele zum Erstellen" : "Leserechte unterscheiden sich je Sammlung";
   }
   const target = setOverviewCard(domain, displayState, label);
+  if (accountEvidence === "fresh" && !access.blocked) appendFileBrowse(target, browse, browseState);
   if (counts) {
     const total = [`${counts.known} erkannt`,
       validOverviewCount(check.readable) && !access.blocked ? `${check.readable} serverseitig lesbar` : "",
       `${counts.selected} ausgewählt${current.access.mode === "legacy" ? " (Altbestand)" : ""}`].filter(Boolean);
     target.append(node("p", total.join(" · ")));
-    if (stateName === "fresh" && (!isFiles || files)) {
+    if (stateName === "fresh" && measured === "fresh" && (!isFiles || files)) {
       const rights = [`${counts.readable} für den Agenten lesbar`];
       if (isFiles && !files.expired) rights.push(`${counts.creatable} mit Datei-Erstellrecht`);
       if (!isFiles) rights.push(`${counts.creatable} mit Erstellrecht`, `${counts.updatable} mit Änderungsrecht`);
@@ -307,8 +340,8 @@ function renderOverview() {
   window.clearTimeout(overviewExpiryTimer);
   const current = state.current;
   let expiry = Infinity;
-  const readAge = (timestamp, freshness) => {
-    const age = freshness?.state === "failed" ? { state: "failed" } : evidenceTime(timestamp, freshness, overviewReceivedAt);
+  const readAge = (timestamp, freshness, receivedAt = overviewReceivedAt) => {
+    const age = freshness?.state === "failed" ? { state: "failed" } : evidenceTime(timestamp, freshness, receivedAt);
     if (age.remaining > 0) expiry = Math.min(expiry, age.remaining);
     return age;
   };
@@ -913,7 +946,7 @@ function renderStatus(current, requestedAt) {
   renderAccess();
   // Include the entire RPC duration conservatively; transport time must never
   // extend a server observation's lifetime. This also avoids clock-skew claims.
-  talkReceivedAt = overviewReceivedAt = requestedAt;
+  talkReceivedAt = overviewReceivedAt = fileBrowseReceivedAt = requestedAt;
   window.clearTimeout(talkExpiryTimer);
   const displayName = current.preview?.user_id === current.user_id ? current.preview?.display_name : null;
   const account = displayName && displayName !== current.user_id ? `${displayName} (${current.user_id})` : current.user_id;
@@ -1185,7 +1218,14 @@ async function browse(path) {
   const exact = candidate?.scope?.component === "FILES" && candidate.scope.path === result.path && candidate.scope.file_id;
   const accessRow = exact ? candidate : null;
   if (accessRow) rowRequestedAt.set(accessRow, requestedAt);
-  if (bound) recordFolderMeasurement(result.path ?? path, accessRow);
+  if (bound) {
+    recordFolderMeasurement(result.path ?? path, accessRow);
+    if (Object.hasOwn(result, "file_browse") && state.current.access?.overview) {
+      state.current.access.overview.file_browse = result.file_browse;
+      fileBrowseReceivedAt = requestedAt;
+    }
+    renderOverview();
+  }
   $("folder-path").value = result.path || "";
   showFolder = () => {
     window.clearTimeout(folderExpiryTimer);
