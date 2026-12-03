@@ -156,6 +156,12 @@ inference, tool loops and finalization. A projected large tool result is explici
 incomplete and may not support a negative completeness claim; its digest and
 original/projected sizes remain visible.
 
+Mail performance records describe explicitly started processing runs, including
+bounded dry runs. Diagnostic commands such as doctor and production-check do not
+start processing checkpoints. Historical interrupted records remain unchanged;
+compare their timestamps and operations with fresh job evidence before treating
+an aggregate error count as a current processing failure.
+
 ## Antivirus
 
 ClamAV is a mandatory fail-closed gate for complete raw mail, every physical

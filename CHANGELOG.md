@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Mail-Diagnosen erzeugen keine unvollendeten Verarbeitungslaufe mehr in der
+  Performance-Telemetrie. Die Erfassung beginnt nur bei einem ausdruecklichen
+  Verarbeitungslauf und endet mit dessen Ergebnis. Echte Abbrueche und
+  vorhandene historische Eintraege bleiben erhalten.
+
 - Die Nextcloud-Dateiuebersicht beruecksichtigt einzeln gepruefte Unterordner
   sofort und nach dem Neuladen. Sie trennt erfolgreiche, ungepruefte,
   fehlgeschlagene und veraltete Ordnerpruefungen von den Agentenfreigaben.

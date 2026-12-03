@@ -2,7 +2,7 @@
   "schema_version": 1,
   "inventory_date": "2026-08-06",
   "source_scope": "all Python modules, shell entrypoints, skills, systemd units, migrations and Markdown documents",
-  "component_count": 656,
+  "component_count": 659,
   "classification_values": [
     "active",
     "compatibility",
@@ -4917,6 +4917,24 @@
       "rollback_relevance": "none"
     },
     {
+      "path": "docs/superpowers/plans/2026-12-03-mail-diagnostic-telemetry.md",
+      "types": [
+        "document"
+      ],
+      "owner": "Documentation Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [],
+      "line_coverage_percent": null,
+      "last_git_change": null,
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
       "path": "docs/superpowers/specs/2026-11-26-mail-production-gate-timeout-design.md",
       "types": [
         "document"
@@ -4990,6 +5008,26 @@
       ],
       "line_coverage_percent": null,
       "last_git_change": "2026-11-29T21:30:53+01:00",
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-03-mail-diagnostic-telemetry-design.md",
+      "types": [
+        "document"
+      ],
+      "owner": "Documentation Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [
+        "docs/superpowers/plans/2026-12-03-mail-diagnostic-telemetry.md"
+      ],
+      "line_coverage_percent": null,
+      "last_git_change": null,
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -5457,6 +5495,7 @@
         "tests/test_drain_mode.py",
         "tests/test_invoices_calendar_approval.py",
         "tests/test_mail_agent.py",
+        "tests/test_mail_diagnostic_telemetry.py",
         "tests/test_mail_projection_m96.py",
         "tests/test_mail_quarantine_sources.py",
         "tests/test_mail_review_m9.py",
@@ -5466,7 +5505,8 @@
         "docs/TESTING.md",
         "docs/architecture/m16-baseline.json",
         "docs/archive/AUDIT_INITIAL_IMPORT.md",
-        "docs/superpowers/plans/2026-11-26-mail-production-gate-timeout.md"
+        "docs/superpowers/plans/2026-11-26-mail-production-gate-timeout.md",
+        "docs/superpowers/plans/2026-12-03-mail-diagnostic-telemetry.md"
       ],
       "line_coverage_percent": 62.78,
       "last_git_change": "2026-11-26T21:38:57+01:00",
@@ -5660,6 +5700,7 @@
         "tests/test_help_nextcloud_training.py",
         "tests/test_invoices_calendar_approval.py",
         "tests/test_mail_agent.py",
+        "tests/test_mail_diagnostic_telemetry.py",
         "tests/test_mail_move_tool.py",
         "tests/test_mail_recent.py",
         "tests/test_performance_telemetry.py"
@@ -5713,6 +5754,7 @@
         "tests/test_learning_patterns.py",
         "tests/test_m6_legacy_cleanup.py",
         "tests/test_mail_agent.py",
+        "tests/test_mail_diagnostic_telemetry.py",
         "tests/test_mail_quarantine_sources.py",
         "tests/test_mail_review_m9.py",
         "tests/test_nextcloud_adapter_access.py",
@@ -6543,6 +6585,7 @@
         "tests/ruff-baseline.json",
         "tests/test_help_nextcloud_training.py",
         "tests/test_m6_legacy_cleanup.py",
+        "tests/test_mail_diagnostic_telemetry.py",
         "tests/test_mail_run_runtime_budget.py"
       ],
       "documentation_evidence": [
@@ -6629,6 +6672,7 @@
       "test_evidence": [
         "tests/mypy-baseline.json",
         "tests/ruff-baseline.json",
+        "tests/test_mail_diagnostic_telemetry.py",
         "tests/test_performance_telemetry.py",
         "tests/test_runtime_capacity_m165.py",
         "tests/test_runtime_telemetry_m162.py"
@@ -10746,6 +10790,7 @@
         "tests/test_learning_patterns.py",
         "tests/test_learning_quality.py",
         "tests/test_m5_tool_contract.py",
+        "tests/test_mail_diagnostic_telemetry.py",
         "tests/test_mail_forward_tool.py",
         "tests/test_mail_hybrid_search_m117.py",
         "tests/test_mail_index_quarantine_m14.py",
@@ -11854,7 +11899,8 @@
         "docs/superpowers/plans/2026-11-22-nextcloud-foundation.md",
         "docs/superpowers/plans/2026-11-23-calendar-day-evidence.md",
         "docs/superpowers/plans/2026-11-23-development-consolidation.md",
-        "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md"
+        "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md",
+        "docs/superpowers/plans/2026-12-03-mail-diagnostic-telemetry.md"
       ],
       "line_coverage_percent": null,
       "last_git_change": "2026-11-22T09:21:55+01:00",
@@ -14617,6 +14663,24 @@
       ],
       "line_coverage_percent": null,
       "last_git_change": "2026-09-21T00:00:17+02:00",
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
+      "path": "tests/test_mail_diagnostic_telemetry.py",
+      "types": [
+        "python-module"
+      ],
+      "owner": "Quality Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [],
+      "line_coverage_percent": null,
+      "last_git_change": null,
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"

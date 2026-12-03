@@ -133,11 +133,10 @@ class MailAgent:
         self.config = config
         self.dry_run = dry_run
         self.log = logging.getLogger(__name__)
-        self.telemetry = PerformanceTelemetry.for_database(config.runtime.database)
-        self.runner = CommandRunner(
-            config.runtime.command_timeout_seconds,
-            observer=self.telemetry.observe_command,
-        )
+        # Diagnostics share these clients but do not own a processing run.
+        # Attach telemetry only when run/drain/review explicitly starts one.
+        self.telemetry: PerformanceTelemetry | None = None
+        self.runner = CommandRunner(config.runtime.command_timeout_seconds)
         self.storage = Storage(config.runtime.database)
         self.learning_folders = LearningFolderRegistry(config)
         self.search_snapshots = SearchSnapshotWriter(
@@ -231,6 +230,15 @@ class MailAgent:
             classifier=summary.classifier,
             drain=summary.drain,
         )
+        # A later diagnostic or standalone helper must not revive the finished
+        # checkpoint. The next processing run attaches a fresh recorder.
+        self.telemetry = None
+        runner = getattr(self, "runner", None)
+        if runner is not None and runner.observer == telemetry.observe_command:
+            runner.observer = None
+        classifier = getattr(self, "classifier", None)
+        if classifier is not None and getattr(classifier, "telemetry", None) is telemetry:
+            classifier.telemetry = None
 
     def _finish_bounded_run(self, summary: RunSummary, finish_deadline: float | None) -> None:
         if self.dry_run:

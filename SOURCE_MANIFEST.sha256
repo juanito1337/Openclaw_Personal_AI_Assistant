@@ -5,7 +5,7 @@
 35e7c1a83ee8f31a3dd54503d0132a15e998b573479ddad9fe7ca676b76aac24  ./.gitignore
 1b6baf17377ad89b09ac3596ef0092ea0171e85ca6109206f135b84744561150  ./.hadolint.yaml
 b4116f4adcebc89c287a6f7613b73f83ab4a796d9a2b5d15431944c845c8b628  ./AGENTS.md
-cf4f56eb606193ae28daa609979eecf6b026ae1aed0b254a709fa15d5ca1815c  ./CHANGELOG.md
+719aaacdd0034578561cf4d5bf8c9343eb2a57766a6d6c6c8e2f9fb854e1f227  ./CHANGELOG.md
 f38e641eaf48ada58510f6c6c1db64ee57390be2838493350b591f87f7e3908f  ./CONTRIBUTING.md
 d3967de38b290541f747dc3b623dc711cb84688db5b3b7ad6d27fcddcfb63bd4  ./Dockerfile
 dd2bd2aa9bed882e4a7942981299d0e87c70ac8ddd50ca67126eca0af0055e94  ./HEARTBEAT.md
@@ -219,7 +219,7 @@ bd864419b42cf1774667121294d3707228cffff1590d498a814922179144c5ee  ./docs/archite
 755d0ad19c1948bb79295fe3e21ca280765ab7ca0d58e069111088c31ed3786f  ./docs/architecture/adr/README.md
 b0d6fa450fbf3ecd7ef78d04cdddf814557e586214fc10dad352f308119676d9  ./docs/architecture/clamd-operating-budget-m14.json
 d27b02d1ed286794ce453b80b4911bcbf476dfb08d005437510e5419f237203c  ./docs/architecture/compatibility-policy.json
-7dd6f6756e73a838089053492b8267fb31deb4244d057f644b2f4674b5bf2816  ./docs/architecture/component-inventory.json
+ea6220c1bdd329d6db02b5ae20778131d280505111d140cd135d1044cc8fcc0f  ./docs/architecture/component-inventory.json
 02924bbd2312bc68517d7a577e9461836aaa2d706381bc0994cfd81b7a6341ba  ./docs/architecture/external-components.json
 1f707ea0d3c63cf76a35d64fd62988a6f59c1c5e73fe7a09fe62fdb7901a919c  ./docs/architecture/image-baseline-m7.json
 b397cdaa70d5dbcd4bfd22ed503433570b67bb978059bd5916e8793d173807c3  ./docs/architecture/legacy-decisions.json
@@ -270,10 +270,12 @@ e965703e68e9be6379109eeb48a094616a650492ab874f18004539893c6d5bce  ./docs/superpo
 1ff6871cc641a8d18944416f02ad14a4873c8fd7fcb8ab46c165456295ebea59  ./docs/superpowers/plans/2026-11-27-mail-owner-signature-readiness.md
 5fc30030fb31e941630b95499e2aee9ed15484042e98b97937490249f8bad896  ./docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md
 23dd678a971c48b2e4df9c6b21c5665fecf2dc29fdc0e2d64a30be5bf853f025  ./docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md
+6737df514f730b99a93f05396175c2e9e2b4631cfa702a548a71c97669ffda5f  ./docs/superpowers/plans/2026-12-03-mail-diagnostic-telemetry.md
 63d31a26c1fd9385888dcafced6c5e66db33ce854f2a723d961b08630bce5b3c  ./docs/superpowers/specs/2026-11-26-mail-production-gate-timeout-design.md
 f341a8e00832ae8b783964d376420e8c7e7f518a8066316e0b08f9aafa3b1047  ./docs/superpowers/specs/2026-11-27-clamav-vendor-currentness-design.md
 4d56b146141df8519e85b51a3565005b27d8aea15e37955161a0c9a94bd64bb2  ./docs/superpowers/specs/2026-11-28-nextcloud-setup-overview-design.md
 d8a9fdc9b612cf5edd7c965ae969f5c54e8c78c7f8a6ea00119e1221d93ec26d  ./docs/superpowers/specs/2026-11-29-nextcloud-folder-overview-design.md
+9789244ffb4bc98f8b96ab518859a558302dc7ccfc5bfe8762c53ff9adc3c754  ./docs/superpowers/specs/2026-12-03-mail-diagnostic-telemetry-design.md
 0dd7d2156dc926cde1c34107696bd09eb167ad1b458a4f0ff9440e1aab7a8fbe  ./legacy/systemd/README.md
 2e404c97d31ede8fc591cb6b3cfb0210fb63057022fce78edefb0a580030960c  ./legacy/systemd/manifest.json
 db90acae3567d65c532fde0a7045280ebd22cb73a5f28d9404f6e05e4ff322da  ./legacy/systemd/set-mail-agent-interval.sh
@@ -291,7 +293,7 @@ f11bf54801e88f00a704f97ff0e410a2506cebb3f18f8bdba2515ea0b7f108ef  ./legacy/syste
 3cca47a974f3c6642263b8dbb4256f65acc995d4bf08119f3b3d074cb0a3a9e6  ./legacy/systemd/units/personal-assistant-sync.timer
 0029caa5b4c340fa85126181cdaad2d8c647a6435d217a6944fe5ed8c8f25a74  ./mail_agent/__init__.py
 935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d  ./mail_agent/__main__.py
-b8e44c0e9e31436d57f2584747de11df497bc2614c353140feb449afecc8e6be  ./mail_agent/app.py
+0cfc3230ae19058952de363f3b214d4cf4c17c6de7e7c6784c838d04d133fc33  ./mail_agent/app.py
 bc760acb304c27258c464828a8ca3696a85dcb7199b4b7788cefb6c8e1cd055d  ./mail_agent/assistant_bridge.py
 579a34f8ed9f6052fa63814f2270e6453214a25e4fa6ce029c3b15bc747c3269  ./mail_agent/attachments.py
 3614b48fdc98af0a746238fecf27158cf487e8fe0b77b1c2d00b60756bde8d00  ./mail_agent/calendar.py
@@ -569,7 +571,7 @@ d9a4c6cdfa0224c30128b3c1fae0047f98be1edb0a01470842b1f94ee1e28e1f  ./skills/perso
 1810319b18287b21f3a053cf6a77ca0575215bcfe7c381ed6dc21ad78fe50e6f  ./skills/personal-assistant/references/mail.md
 d10ad3a504cee5dbfafca4dcac3c9bf483d2e582ec7f37520cca76fa9dd87d79  ./skills/personal-assistant/references/portfolio.md
 af52b48e29b2465034375c604767736536067c5815700f09ef97e5647213b9c0  ./skills/personal-assistant/references/records.md
-cd5403af1d8e0fcaed60d32ff45c314666f55a01a2c13267eb23891fc65a678d  ./skills/personal-assistant/references/runtime-security.md
+c6f0742ecc321d61ffdf1b9599ab292ceeb08e6f08e99edf796b5e23dd721855  ./skills/personal-assistant/references/runtime-security.md
 ca6412d1df562e54d0b633b3a927e4fbaa65fa2533b76cce8ce7c9d73fc9ede2  ./skills/personal-assistant/references/tool-contract.md
 bfa96e3f0631ff6178f6646f4de11bf22552d4b668aa2c48270bc4ceeaba318e  ./tests/conftest.py
 3f8cfc9a60de68002a0260d11440f200511232b6d00fdcf1c6579a0381f63b69  ./tests/fixtures/container/empty.env.example
@@ -687,6 +689,7 @@ f1e1ca38951f790d6c339db964348ad5816a022319e704a7a718556ddaa222cf  ./tests/test_l
 8bc0ed0d4c590c91181cc526d33daf66ee9b392b2f7bae7695af946695ed6854  ./tests/test_m8_skill_contract.py
 52106427194dfd1a663f65795df7a9df59e6c0851fc7b7ce1b95331e514687bb  ./tests/test_mail_agent.py
 38879870d4a7d64381b6e7eb88a433cfbb170ce6ad52737cceb3d0639e72a3a2  ./tests/test_mail_cli_m166.py
+9b9314bf4024360f1ba9637c6fdad2008d6c6dec09583a2cb5dedb2ffa94ae5d  ./tests/test_mail_diagnostic_telemetry.py
 c33f61b2ed40254c59a9d11d49cbf878278425e2c42f2aff79fd1d1c88e154bd  ./tests/test_mail_embeddings_m116.py
 49cc8443af8cafc1c5f9738593547e4a50d5261b0f6164daa5d4e3153daec964  ./tests/test_mail_exec_routing.py
 22afe014b3dcafa45f091b1e9fba8dc5fc7bb65bce4ef6045afafac70fb71382  ./tests/test_mail_forward_tool.py
