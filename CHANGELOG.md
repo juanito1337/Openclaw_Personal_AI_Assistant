@@ -7,6 +7,11 @@
   Verarbeitungslauf und endet mit dessen Ergebnis. Echte Abbrueche und
   vorhandene historische Eintraege bleiben erhalten.
 
+- Das Runtime-Image ersetzt `cross-spawn` 7.0.6 durch die integritaetsgebundene
+  Version 7.1.1 wegen `CVE-2026-137199` und des nachfolgenden Herstellerfixes.
+  Der Runtime-Build prueft Paketkopien, Aufloesung und Programmstart;
+  die Image-Sicherheitspruefungen bleiben unveraendert.
+
 - Die Nextcloud-Dateiuebersicht beruecksichtigt einzeln gepruefte Unterordner
   sofort und nach dem Neuladen. Sie trennt erfolgreiche, ungepruefte,
   fehlgeschlagene und veraltete Ordnerpruefungen von den Agentenfreigaben.

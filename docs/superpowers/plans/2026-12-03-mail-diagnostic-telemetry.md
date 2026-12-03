@@ -42,3 +42,11 @@
 - [ ] Commit, fast-forward main, push and await exact-commit CI and signed image publication.
 - [ ] Deploy through the normal installer with verified backup and rollback checks.
 - [ ] Verify installed source, new telemetry and successful Mail/Index/Sync completion through registered read paths.
+
+## Task 3: Resolve the image-security prerequisite
+
+The initial image build stopped before publication on `CVE-2026-137199:cross-spawn`.
+
+- [ ] Inspect the immutable runtime package layout and install corrected 7.1.1 through the existing integrity-locked overlay.
+- [ ] Verify package resolution and runtime spawning, review the dependency change and run the supply-chain checks without exceptions.
+- [ ] Rebuild and scan the candidate, repeat required repository checks, then publish the final main commit and resume Task 2 deployment.

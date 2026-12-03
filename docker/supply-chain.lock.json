@@ -14,7 +14,7 @@
     "zstd": "1.6.0-r1"
   },
   "runtime_security_overrides": {
-    "package_lock_sha256": "990ac4b5013b2363726b4af963868bee6f0952f81cbb99b06928c96a1313f92b",
+    "package_lock_sha256": "c6af9bee6bc98f9eebd25ab5e37fc387fa8e197e3230e2bbcbfe4285b5f03920",
     "packages": {
       "dompurify": {
         "version": "3.4.17",
@@ -27,6 +27,12 @@
         "integrity": "sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==",
         "shasum": "624e760fd8ab06b1b8320c2f8506d4422cf8e932",
         "reason": "CVE-2026-90711"
+      },
+      "cross-spawn": {
+        "version": "7.1.1",
+        "integrity": "sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==",
+        "shasum": "8be22fc31701a24c57d5a0f624cfce8503bac5af",
+        "reason": "CVE-2026-137199; GHSA-w3gc-668g-rf8f"
       }
     }
   },

@@ -55,6 +55,7 @@ WORKDIR /overrides
 COPY docker/openclaw-security-overrides/package.json \
      docker/openclaw-security-overrides/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
+    && test "$(node -p 'require("./node_modules/cross-spawn/package.json").version')" = "7.1.1" \
     && test "$(node -p 'require("./node_modules/dompurify/package.json").version')" = "3.4.17" \
     && test "$(node -p 'require("./node_modules/proxy-addr/package.json").version')" = "2.0.8" \
     && test "$(node -p 'require("./node_modules/forwarded/package.json").version')" = "0.2.0" \
@@ -130,7 +131,20 @@ RUN apk add --no-cache \
        freshclam=1.4.3-r0
 
 COPY --from=openclaw-source /app /app
-RUN rm -rf /app/node_modules/proxy-addr /app/node_modules/forwarded /app/node_modules/dompurify
+RUN rm -rf /app/node_modules/proxy-addr /app/node_modules/forwarded /app/node_modules/dompurify \
+           /app/node_modules/cross-spawn
+COPY --from=openclaw-security-override-builder /overrides/node_modules/cross-spawn \
+     /app/node_modules/cross-spawn
+COPY --from=openclaw-security-override-builder /overrides/node_modules/path-key \
+     /app/node_modules/cross-spawn/node_modules/path-key
+COPY --from=openclaw-security-override-builder /overrides/node_modules/shebang-command \
+     /app/node_modules/cross-spawn/node_modules/shebang-command
+COPY --from=openclaw-security-override-builder /overrides/node_modules/shebang-regex \
+     /app/node_modules/cross-spawn/node_modules/shebang-regex
+COPY --from=openclaw-security-override-builder /overrides/node_modules/which \
+     /app/node_modules/cross-spawn/node_modules/which
+COPY --from=openclaw-security-override-builder /overrides/node_modules/isexe \
+     /app/node_modules/cross-spawn/node_modules/isexe
 COPY --from=openclaw-security-override-builder /overrides/node_modules/dompurify \
      /app/node_modules/dompurify
 COPY --from=openclaw-security-override-builder /overrides/node_modules/proxy-addr \
@@ -155,6 +169,7 @@ RUN rm -rf /app/node_modules/@vitest/browser \
     && test "$(node -p 'require("/opt/openclaw-plugins/node_modules/@openclaw/brave-plugin/package.json").version')" = "2026.7.1" \
     && test "$(node -p 'require("/opt/openclaw-plugins/node_modules/@openclaw/nextcloud-talk/package.json").version')" = "2026.7.1" \
     && test "$(node -p 'require("/opt/openclaw-plugins/node_modules/@openclaw/signal/package.json").version')" = "2026.7.1" \
+    && test "$(node -p 'require("/app/node_modules/cross-spawn/package.json").version')" = "7.1.1" \
     && test "$(node -p 'require("/app/node_modules/proxy-addr/package.json").version')" = "2.0.8" \
     && test "$(node -p 'require("/app/node_modules/dompurify/package.json").version')" = "3.4.17" \
     && test "$(node -p 'require("/app/node_modules/proxy-addr/node_modules/ipaddr.js/package.json").version')" = "1.9.1" \
@@ -192,6 +207,10 @@ RUN python3 -P docker/patch-control-ui-setup.py /app/dist/control-ui \
     && ln -sf /opt/openclaw-agent/scripts/mail-agent.sh /usr/local/bin/mail-agent \
     && test "$(sha256sum /usr/local/libexec/openclaw/himalaya | cut -d' ' -f1)" = "${HIMALAYA_SHA256}" \
     && test "$(/usr/local/bin/himalaya --version)" = "$(/usr/local/libexec/openclaw/himalaya --version)"
+
+COPY docker/scripts/check-cross-spawn.mjs /tmp/check-cross-spawn.mjs
+RUN node /tmp/check-cross-spawn.mjs 7.1.1 /app /opt/openclaw-plugins /opt/openclaw-agent /usr/local/lib/node_modules \
+    && rm /tmp/check-cross-spawn.mjs
 
 ENV HOME=/home/node \
     OPENCLAW_RUNTIME=container \

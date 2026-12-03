@@ -341,6 +341,27 @@ def verify_lock(root: Path = ROOT) -> dict[str, Any]:
         errors.append("immutable OpenClaw plugin lock is excluded from the Docker context")
     if "!docker/openclaw-security-overrides/package-lock.json" not in dockerignore:
         errors.append("runtime security override lock is excluded from the Docker context")
+    if "!/docker/scripts/check-cross-spawn.mjs" not in dockerignore:
+        errors.append("cross-spawn build check is excluded from the Docker context")
+    if not (root / "docker/scripts/check-cross-spawn.mjs").is_file():
+        errors.append("cross-spawn build check is missing")
+    runtime = re.search(r"(?ms)^FROM [^\n]+ AS runtime\n(.*?)(?=^FROM |\Z)", dockerfile)
+    runtime_lines = (runtime.group(1) if runtime else "").splitlines()
+    gate_lines = [index for index, line in enumerate(runtime_lines) if line.startswith(
+        "RUN node /tmp/check-cross-spawn.mjs ",
+    )]
+    expected_version = security_overrides.get("packages", {}).get("cross-spawn", {}).get("version", "")
+    gate = (
+        f"RUN node /tmp/check-cross-spawn.mjs {expected_version} /app "
+        "/opt/openclaw-plugins /opt/openclaw-agent /usr/local/lib/node_modules"
+    )
+    if len(gate_lines) != 1 or runtime_lines[gate_lines[0]].removesuffix(" \\") != gate:
+        errors.append("cross-spawn build check must cover all immutable installation roots")
+    if gate_lines and any(
+        index > gate_lines[0] and line.startswith(("COPY ", "ADD "))
+        for index, line in enumerate(runtime_lines)
+    ):
+        errors.append("cross-spawn build check must follow all runtime COPY instructions")
     policy = cast(dict[str, Any], lock.get("vulnerability_policy") or {})
     if policy.get("fail_severities") != ["CRITICAL"]:
         errors.append("critical vulnerabilities are not fail-closed")

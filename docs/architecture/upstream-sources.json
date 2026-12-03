@@ -381,6 +381,16 @@
     "npm:security-overrides:node_modules/@types/trusted-types": {
       "update_source": "https://www.npmjs.com/package/@types/trusted-types"
     },
+    "npm:security-overrides:node_modules/cross-spawn": {
+      "update_source": "https://github.com/moxystudio/node-cross-spawn/releases",
+      "local_changes": [
+        "Ersetzt die verwundbare cross-spawn-Kopie im unveränderlichen OpenClaw-App-Baum durch Version 7.1.1 aus dem integritätsgesperrten npm-Overlay; Paketquellen bleiben unverändert."
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
+      ]
+    },
     "npm:security-overrides:node_modules/dompurify": {
       "update_source": "https://github.com/cure53/DOMPurify/releases",
       "local_changes": [
@@ -403,10 +413,60 @@
         "Wird unterhalb des proxy-addr-Overlays kopiert, um die dort benötigte Version aufzulösen."
       ]
     },
+    "npm:security-overrides:node_modules/isexe": {
+      "update_source": "https://github.com/isaacs/isexe/releases",
+      "local_changes": [
+        "Unveränderte, integritätsgesperrte transitive Abhängigkeit unterhalb von cross-spawn/node_modules; keine Auflösung gegen abweichende globale Pakete."
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
+      ]
+    },
+    "npm:security-overrides:node_modules/path-key": {
+      "update_source": "https://github.com/sindresorhus/path-key/releases",
+      "local_changes": [
+        "Unveränderte, integritätsgesperrte transitive Abhängigkeit unterhalb von cross-spawn/node_modules; keine Auflösung gegen abweichende globale Pakete."
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
+      ]
+    },
     "npm:security-overrides:node_modules/proxy-addr": {
       "update_source": "https://www.npmjs.com/package/proxy-addr",
       "local_changes": [
         "Überschreibt das Modul im OpenClaw-App-Baum und behält seinen eigenen ipaddr.js-Pfad bei."
+      ]
+    },
+    "npm:security-overrides:node_modules/shebang-command": {
+      "update_source": "https://github.com/kevva/shebang-command/releases",
+      "local_changes": [
+        "Unveränderte, integritätsgesperrte transitive Abhängigkeit unterhalb von cross-spawn/node_modules; keine Auflösung gegen abweichende globale Pakete."
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
+      ]
+    },
+    "npm:security-overrides:node_modules/shebang-regex": {
+      "update_source": "https://github.com/sindresorhus/shebang-regex/releases",
+      "local_changes": [
+        "Unveränderte, integritätsgesperrte transitive Abhängigkeit unterhalb von cross-spawn/node_modules; keine Auflösung gegen abweichende globale Pakete."
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
+      ]
+    },
+    "npm:security-overrides:node_modules/which": {
+      "update_source": "https://github.com/isaacs/node-which/releases",
+      "local_changes": [
+        "Unveränderte, integritätsgesperrte transitive Abhängigkeit unterhalb von cross-spawn/node_modules; keine Auflösung gegen abweichende globale Pakete."
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
       ]
     },
     "patch:control-ui": {

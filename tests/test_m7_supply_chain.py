@@ -34,6 +34,7 @@ def copy_supply_chain_fixture(root: Path) -> None:
         "Dockerfile",
         "docker/supply-chain.lock.json",
         "docker/scripts/verify-image-supply-chain.sh",
+        "docker/scripts/check-cross-spawn.mjs",
         "docker/openclaw-plugins/contract.json",
         "docker/openclaw-plugins/package.json",
         "docker/openclaw-plugins/package-lock.json",
@@ -56,7 +57,7 @@ class M7SupplyChainTests(unittest.TestCase):
         self.assertTrue(report["ok"])
         self.assertGreaterEqual(report["base_images"], 2)
         self.assertGreaterEqual(report["runtime_package_pins"], 1)
-        self.assertEqual(report["runtime_security_overrides"], 2)
+        self.assertEqual(report["runtime_security_overrides"], 3)
         self.assertEqual(report["immutable_openclaw_plugins"], 3)
         self.assertGreaterEqual(report["github_actions"], 8)
 
@@ -130,7 +131,7 @@ class M7SupplyChainTests(unittest.TestCase):
         )
         self.assertEqual(
             package_lock["packages"][""]["dependencies"],
-            {"dompurify": "3.4.17", "proxy-addr": "2.0.8"},
+            {"cross-spawn": "7.1.1", "dompurify": "3.4.17", "proxy-addr": "2.0.8"},
         )
 
         dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
@@ -145,7 +146,7 @@ class M7SupplyChainTests(unittest.TestCase):
     def test_runtime_security_override_version_and_integrity_drift_fail_closed(self) -> None:
         package_lock_path = ROOT / "docker/openclaw-security-overrides/package-lock.json"
         original_load = self.module.load_json
-        for name in ("proxy-addr", "dompurify"):
+        for name in ("proxy-addr", "dompurify", "cross-spawn"):
             for field in ("version", "integrity"):
                 with self.subTest(package=name, field=field):
                     def changed_metadata(path: Path, package: str = name, key: str = field) -> dict:
@@ -178,6 +179,35 @@ class M7SupplyChainTests(unittest.TestCase):
             ),
         ):
             self.module.verify_lock(ROOT)
+
+    def test_cross_spawn_gate_requires_build_context_and_final_image_scope(self) -> None:
+        for fault in ("excluded-helper", "late-copy", "missing-agent-root"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                copy_supply_chain_fixture(root)
+                dockerfile = root / "Dockerfile"
+                text = dockerfile.read_text(encoding="utf-8")
+                if fault == "excluded-helper":
+                    ignore = root / ".dockerignore"
+                    ignore.write_text(ignore.read_text(encoding="utf-8").replace(
+                        "!/docker/scripts/check-cross-spawn.mjs\n", "",
+                    ), encoding="utf-8")
+                    expected = "cross-spawn build check is excluded from the Docker context"
+                elif fault == "late-copy":
+                    text = text.replace(
+                        "ENV HOME=/home/node", "COPY docker/openclaw-personal-assistant-plugin "
+                        "/opt/openclaw-plugins/late-copy\nENV HOME=/home/node", 1,
+                    )
+                    expected = "cross-spawn build check must follow all runtime COPY instructions"
+                else:
+                    text = text.replace(
+                        "/opt/openclaw-plugins /opt/openclaw-agent /usr/local/lib/node_modules",
+                        "/opt/openclaw-plugins /usr/local/lib/node_modules",
+                    )
+                    expected = "cross-spawn build check must cover all immutable installation roots"
+                dockerfile.write_text(text, encoding="utf-8")
+                with self.assertRaisesRegex(self.module.ContractError, expected):
+                    self.module.verify_lock(root)
 
     def test_private_repository_uses_registry_native_attestations(self) -> None:
         workflow = (ROOT / ".github/workflows/container.yml").read_text(encoding="utf-8")

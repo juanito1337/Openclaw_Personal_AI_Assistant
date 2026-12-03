@@ -5,17 +5,23 @@ from pathlib import Path
 from scripts.check_artifact import inspect_files, inspect_image_root
 
 
-def test_docker_context_includes_only_the_required_talk_configuration_helper() -> None:
+def test_docker_context_includes_only_the_required_configuration_and_security_helpers() -> None:
     root = Path(__file__).resolve().parents[1]
     patterns = (root / ".dockerignore").read_text(encoding="utf-8").splitlines()
     excluded = "/docker/scripts/"
-    helper = "!/docker/scripts/nextcloud-talk-config.py"
+    helpers = [
+        "!/docker/scripts/nextcloud-talk-config.py",
+        "!/docker/scripts/check-cross-spawn.mjs",
+    ]
 
     assert excluded in patterns
-    assert patterns.index(helper) > patterns.index(excluded)
-    assert [pattern for pattern in patterns if pattern.startswith("!/docker/")] == [helper]
+    assert all(patterns.index(helper) > patterns.index(excluded) for helper in helpers)
+    assert [pattern for pattern in patterns if pattern.startswith("!/docker/")] == helpers
     assert {"*.env", "*.key", "*.pem"}.issubset(patterns)
     assert "COPY docker/scripts/nextcloud-talk-config.py /docker/" in (
+        root / "Dockerfile"
+    ).read_text(encoding="utf-8")
+    assert "COPY docker/scripts/check-cross-spawn.mjs /tmp/check-cross-spawn.mjs" in (
         root / "Dockerfile"
     ).read_text(encoding="utf-8")
 

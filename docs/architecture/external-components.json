@@ -1578,6 +1578,44 @@
     },
     {
       "deployment_scope": "product",
+      "id": "npm:security-overrides:node_modules/cross-spawn",
+      "kind": "npm-security-override",
+      "license_status": {
+        "evidence": [
+          "docker/openclaw-security-overrides/package-lock.json"
+        ],
+        "expression": "MIT",
+        "status": "declared"
+      },
+      "local_changes": [
+        "Ersetzt die verwundbare cross-spawn-Kopie im unveränderlichen OpenClaw-App-Baum durch Version 7.1.1 aus dem integritätsgesperrten npm-Overlay; Paketquellen bleiben unverändert."
+      ],
+      "owner": "Operations Maintainers",
+      "pin": {
+        "install_path": "node_modules/cross-spawn",
+        "integrity": "sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==",
+        "reason": "CVE-2026-137199; GHSA-w3gc-668g-rf8f",
+        "shasum": "8be22fc31701a24c57d5a0f624cfce8503bac5af",
+        "version": "7.1.1"
+      },
+      "review": {
+        "status": "unknown"
+      },
+      "source": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.1.tgz",
+      "source_files": [
+        "Dockerfile",
+        "docker/openclaw-security-overrides/package-lock.json",
+        "docker/openclaw-security-overrides/package.json",
+        "docker/supply-chain.lock.json"
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
+      ],
+      "update_source": "https://github.com/moxystudio/node-cross-spawn/releases"
+    },
+    {
+      "deployment_scope": "product",
       "id": "npm:security-overrides:node_modules/dompurify",
       "kind": "npm-security-override",
       "license_status": {
@@ -1682,6 +1720,78 @@
     },
     {
       "deployment_scope": "product",
+      "id": "npm:security-overrides:node_modules/isexe",
+      "kind": "npm-transitive",
+      "license_status": {
+        "evidence": [
+          "docker/openclaw-security-overrides/package-lock.json"
+        ],
+        "expression": "ISC",
+        "status": "declared"
+      },
+      "local_changes": [
+        "Unveränderte, integritätsgesperrte transitive Abhängigkeit unterhalb von cross-spawn/node_modules; keine Auflösung gegen abweichende globale Pakete."
+      ],
+      "owner": "Operations Maintainers",
+      "pin": {
+        "install_path": "node_modules/isexe",
+        "integrity": "sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==",
+        "version": "2.0.0"
+      },
+      "review": {
+        "status": "unknown"
+      },
+      "source": "https://registry.npmjs.org/isexe/-/isexe-2.0.0.tgz",
+      "source_files": [
+        "Dockerfile",
+        "docker/openclaw-security-overrides/package-lock.json",
+        "docker/openclaw-security-overrides/package.json",
+        "docker/supply-chain.lock.json"
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
+      ],
+      "update_source": "https://github.com/isaacs/isexe/releases"
+    },
+    {
+      "deployment_scope": "product",
+      "id": "npm:security-overrides:node_modules/path-key",
+      "kind": "npm-transitive",
+      "license_status": {
+        "evidence": [
+          "docker/openclaw-security-overrides/package-lock.json"
+        ],
+        "expression": "MIT",
+        "status": "declared"
+      },
+      "local_changes": [
+        "Unveränderte, integritätsgesperrte transitive Abhängigkeit unterhalb von cross-spawn/node_modules; keine Auflösung gegen abweichende globale Pakete."
+      ],
+      "owner": "Operations Maintainers",
+      "pin": {
+        "install_path": "node_modules/path-key",
+        "integrity": "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==",
+        "version": "3.1.1"
+      },
+      "review": {
+        "status": "unknown"
+      },
+      "source": "https://registry.npmjs.org/path-key/-/path-key-3.1.1.tgz",
+      "source_files": [
+        "Dockerfile",
+        "docker/openclaw-security-overrides/package-lock.json",
+        "docker/openclaw-security-overrides/package.json",
+        "docker/supply-chain.lock.json"
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
+      ],
+      "update_source": "https://github.com/sindresorhus/path-key/releases"
+    },
+    {
+      "deployment_scope": "product",
       "id": "npm:security-overrides:node_modules/proxy-addr",
       "kind": "npm-security-override",
       "license_status": {
@@ -1716,6 +1826,114 @@
         "tests/test_m7_supply_chain.py"
       ],
       "update_source": "https://www.npmjs.com/package/proxy-addr"
+    },
+    {
+      "deployment_scope": "product",
+      "id": "npm:security-overrides:node_modules/shebang-command",
+      "kind": "npm-transitive",
+      "license_status": {
+        "evidence": [
+          "docker/openclaw-security-overrides/package-lock.json"
+        ],
+        "expression": "MIT",
+        "status": "declared"
+      },
+      "local_changes": [
+        "Unveränderte, integritätsgesperrte transitive Abhängigkeit unterhalb von cross-spawn/node_modules; keine Auflösung gegen abweichende globale Pakete."
+      ],
+      "owner": "Operations Maintainers",
+      "pin": {
+        "install_path": "node_modules/shebang-command",
+        "integrity": "sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==",
+        "version": "2.0.0"
+      },
+      "review": {
+        "status": "unknown"
+      },
+      "source": "https://registry.npmjs.org/shebang-command/-/shebang-command-2.0.0.tgz",
+      "source_files": [
+        "Dockerfile",
+        "docker/openclaw-security-overrides/package-lock.json",
+        "docker/openclaw-security-overrides/package.json",
+        "docker/supply-chain.lock.json"
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
+      ],
+      "update_source": "https://github.com/kevva/shebang-command/releases"
+    },
+    {
+      "deployment_scope": "product",
+      "id": "npm:security-overrides:node_modules/shebang-regex",
+      "kind": "npm-transitive",
+      "license_status": {
+        "evidence": [
+          "docker/openclaw-security-overrides/package-lock.json"
+        ],
+        "expression": "MIT",
+        "status": "declared"
+      },
+      "local_changes": [
+        "Unveränderte, integritätsgesperrte transitive Abhängigkeit unterhalb von cross-spawn/node_modules; keine Auflösung gegen abweichende globale Pakete."
+      ],
+      "owner": "Operations Maintainers",
+      "pin": {
+        "install_path": "node_modules/shebang-regex",
+        "integrity": "sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==",
+        "version": "3.0.0"
+      },
+      "review": {
+        "status": "unknown"
+      },
+      "source": "https://registry.npmjs.org/shebang-regex/-/shebang-regex-3.0.0.tgz",
+      "source_files": [
+        "Dockerfile",
+        "docker/openclaw-security-overrides/package-lock.json",
+        "docker/openclaw-security-overrides/package.json",
+        "docker/supply-chain.lock.json"
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
+      ],
+      "update_source": "https://github.com/sindresorhus/shebang-regex/releases"
+    },
+    {
+      "deployment_scope": "product",
+      "id": "npm:security-overrides:node_modules/which",
+      "kind": "npm-transitive",
+      "license_status": {
+        "evidence": [
+          "docker/openclaw-security-overrides/package-lock.json"
+        ],
+        "expression": "ISC",
+        "status": "declared"
+      },
+      "local_changes": [
+        "Unveränderte, integritätsgesperrte transitive Abhängigkeit unterhalb von cross-spawn/node_modules; keine Auflösung gegen abweichende globale Pakete."
+      ],
+      "owner": "Operations Maintainers",
+      "pin": {
+        "install_path": "node_modules/which",
+        "integrity": "sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==",
+        "version": "2.0.2"
+      },
+      "review": {
+        "status": "unknown"
+      },
+      "source": "https://registry.npmjs.org/which/-/which-2.0.2.tgz",
+      "source_files": [
+        "Dockerfile",
+        "docker/openclaw-security-overrides/package-lock.json",
+        "docker/openclaw-security-overrides/package.json",
+        "docker/supply-chain.lock.json"
+      ],
+      "tests": [
+        "tests/test_cross_spawn_security.py",
+        "tests/test_m7_supply_chain.py"
+      ],
+      "update_source": "https://github.com/isaacs/node-which/releases"
     },
     {
       "deployment_scope": "product",

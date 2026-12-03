@@ -2,7 +2,7 @@
   "schema_version": 1,
   "inventory_date": "2026-08-06",
   "source_scope": "all Python modules, shell entrypoints, skills, systemd units, migrations and Markdown documents",
-  "component_count": 659,
+  "component_count": 660,
   "classification_values": [
     "active",
     "compatibility",
@@ -101,7 +101,7 @@
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-11-29T21:30:53+01:00",
+      "last_git_change": "2026-12-03T01:08:49+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -4927,7 +4927,7 @@
       "test_evidence": [],
       "documentation_evidence": [],
       "line_coverage_percent": null,
-      "last_git_change": null,
+      "last_git_change": "2026-12-03T01:08:49+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -5027,7 +5027,7 @@
         "docs/superpowers/plans/2026-12-03-mail-diagnostic-telemetry.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": null,
+      "last_git_change": "2026-12-03T01:08:49+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -5508,8 +5508,8 @@
         "docs/superpowers/plans/2026-11-26-mail-production-gate-timeout.md",
         "docs/superpowers/plans/2026-12-03-mail-diagnostic-telemetry.md"
       ],
-      "line_coverage_percent": 62.78,
-      "last_git_change": "2026-11-26T21:38:57+01:00",
+      "line_coverage_percent": 65.79,
+      "last_git_change": "2026-12-03T01:08:49+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -5676,7 +5676,7 @@
         "docs/archive/AUDIT_INITIAL_IMPORT.md",
         "docs/superpowers/plans/2026-11-26-mail-production-gate-timeout.md"
       ],
-      "line_coverage_percent": 48.34,
+      "line_coverage_percent": 48.83,
       "last_git_change": "2026-11-26T21:38:57+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -5706,7 +5706,7 @@
         "tests/test_performance_telemetry.py"
       ],
       "documentation_evidence": [],
-      "line_coverage_percent": 60.24,
+      "line_coverage_percent": 62.65,
       "last_git_change": "2026-08-06T15:45:31+02:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -5858,7 +5858,7 @@
         "tests/test_mail_server_search_fallback.py"
       ],
       "documentation_evidence": [],
-      "line_coverage_percent": 40.05,
+      "line_coverage_percent": 47.19,
       "last_git_change": "2026-09-04T08:45:49+02:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -6440,7 +6440,7 @@
       "documentation_evidence": [
         "docs/archive/AUDIT_INITIAL_IMPORT.md"
       ],
-      "line_coverage_percent": 90.21,
+      "line_coverage_percent": 91.24,
       "last_git_change": "2026-08-06T15:45:31+02:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -6592,7 +6592,7 @@
         "docs/architecture/m16-baseline.json",
         "docs/archive/AUDIT_INITIAL_IMPORT.md"
       ],
-      "line_coverage_percent": 38.15,
+      "line_coverage_percent": 39.15,
       "last_git_change": "2026-08-08T11:13:16+02:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -6681,7 +6681,7 @@
         "docs/RUNTIME_CAPACITY_M16.md",
         "docs/TESTING.md"
       ],
-      "line_coverage_percent": 79.23,
+      "line_coverage_percent": 78.34,
       "last_git_change": "2026-09-20T23:33:52+02:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -7595,7 +7595,10 @@
       "classification": "active",
       "productive_callers": [],
       "test_evidence": [],
-      "documentation_evidence": [],
+      "documentation_evidence": [
+        "docs/architecture/external-components.json",
+        "docs/architecture/upstream-sources.json"
+      ],
       "line_coverage_percent": 17.86,
       "last_git_change": "2026-08-06T15:45:31+02:00",
       "runtime_telemetry": {
@@ -10135,7 +10138,10 @@
       "classification": "active",
       "productive_callers": [],
       "test_evidence": [],
-      "documentation_evidence": [],
+      "documentation_evidence": [
+        "docs/architecture/external-components.json",
+        "docs/architecture/upstream-sources.json"
+      ],
       "line_coverage_percent": 52.38,
       "last_git_change": "2026-08-06T15:45:31+02:00",
       "runtime_telemetry": {
@@ -10373,7 +10379,7 @@
         "tests/test_talk_proxy_guard.py"
       ],
       "documentation_evidence": [],
-      "line_coverage_percent": 89.27,
+      "line_coverage_percent": 88.7,
       "last_git_change": "2026-10-22T12:48:43+02:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -10647,7 +10653,10 @@
       "classification": "active",
       "productive_callers": [],
       "test_evidence": [],
-      "documentation_evidence": [],
+      "documentation_evidence": [
+        "docs/architecture/external-components.json",
+        "docs/architecture/upstream-sources.json"
+      ],
       "line_coverage_percent": 100.0,
       "last_git_change": "2026-09-07T10:18:39+02:00",
       "runtime_telemetry": {
@@ -12874,7 +12883,7 @@
         "skills/personal-assistant/references/commands.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-11-27T14:45:59+01:00",
+      "last_git_change": "2026-12-03T01:08:49+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -13880,6 +13889,27 @@
       "rollback_relevance": "none"
     },
     {
+      "path": "tests/test_cross_spawn_security.py",
+      "types": [
+        "python-module"
+      ],
+      "owner": "Quality Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [
+        "docs/architecture/external-components.json",
+        "docs/architecture/upstream-sources.json"
+      ],
+      "line_coverage_percent": null,
+      "last_git_change": null,
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
       "path": "tests/test_deploy_signature_preflight.py",
       "types": [
         "python-module"
@@ -14680,7 +14710,7 @@
       "test_evidence": [],
       "documentation_evidence": [],
       "line_coverage_percent": null,
-      "last_git_change": null,
+      "last_git_change": "2026-12-03T01:08:49+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"

@@ -53,6 +53,7 @@ SOURCE_MANIFEST.sha256
 /.github/
 /docker/scripts/
 !/docker/scripts/nextcloud-talk-config.py
+!/docker/scripts/check-cross-spawn.mjs
 /requirements-dev.lock
 /CONTRIBUTING.md
 /SECURITY.md

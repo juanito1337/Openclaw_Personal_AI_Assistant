@@ -24,3 +24,12 @@ Do not turn close into unconditional success or rewrite historical records.
   verified local backup and unchanged health/security gates. Verify actual new
   Mail, Index and Sync results, distinguishing Sync batch checkpoints from full
   completion and retained historical errors from newly produced observations.
+
+## Deployment prerequisite discovered by CI
+
+The first candidate for `4fd79ad` failed the unchanged runtime vulnerability gate
+on `CVE-2026-137199:cross-spawn`. Update this dependency through the existing
+integrity-locked security overlay to the maintainer's corrected 7.1.1 release,
+including its follow-up batch-detection fix. Verify the actual installed copies,
+runtime compatibility and unchanged vulnerability gate; do not allowlist the
+finding. The telemetry behavior and deployment authorization remain unchanged.
