@@ -69,6 +69,16 @@ export function explicitRequestAuthorizes(operation, prompt, route, args) {
   return true;
 }
 
+// Only the retained current user prompt is consulted, never document/tool text.
+export function readRequestWriteBlock(operation, prompt) {
+  if (operation?.domain !== "nextcloud" || operation?.mode === "read") return null;
+  const text = normalizedText(prompt).replace(/["„“][^"„“]*["„“]/gu, "");
+  const read = /\b(?:lies|lesen|lese|lesend|anzeigen|zeige|auflisten|liste|read|reading|show|list)\b/iu.test(text);
+  const explicitReadOnly = /\b(?:rein lesend|nur lesen|read.only|aendere keine|ändere keine|nichts (?:aendern|ändern)|do not (?:write|modify|change))\b/iu.test(text);
+  const write = /\b(?:erstelle|erstellen|schreibe|schreiben|speichere|speichern|lade|hochladen|verschiebe|verschieben|create|write|save|upload|move|update|bearbeite|bearbeiten|ändere|aendere)\b/iu.test(text);
+  return explicitReadOnly || (read && !write) ? "read-request-write-forbidden: use nextcloud.read for file contents; no approval created" : null;
+}
+
 export function approvalDecision(operation, { prompt = "", route = null, args = {}, confirmed = null } = {}) {
   if (operation?.mode === "read") return { authorized: true, source: "read-only" };
   const policy = operation?.approval_policy ?? {};

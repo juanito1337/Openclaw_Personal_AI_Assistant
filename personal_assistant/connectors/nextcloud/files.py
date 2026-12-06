@@ -120,7 +120,7 @@ class NextcloudFiles:
             )
         return items
 
-    def download(self, path: str, *, expected_etag: str = "") -> bytes:
+    def download(self, path: str, *, expected_etag: str = "", max_bytes: int | None = None) -> bytes:
         clean = self._path(path)
         etag = str(expected_etag or "").strip()
         if "\r" in etag or "\n" in etag:
@@ -133,6 +133,7 @@ class NextcloudFiles:
             clean,
             headers={"If-Match": etag} if etag else None,
             expected={200, 412} if etag else {200},
+            **({"max_response_bytes": max_bytes} if max_bytes is not None else {}),
         )
         if response.status == 412:
             raise NextcloudError("Nextcloud-Datei wurde seit der Auswahl geaendert; bitte erneut auflisten")

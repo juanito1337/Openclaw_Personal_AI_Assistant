@@ -77,6 +77,7 @@ TOOL_ORDER: tuple[str, ...] = (
     "security.antivirus.self-test",
     "security.antivirus.scan",
     "nextcloud.list",
+    "nextcloud.read",
     "nextcloud.sync",
     "mail.status",
     "mail.doctor",

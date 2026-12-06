@@ -129,6 +129,61 @@ class WorkspaceServiceMixin:
                 "items": items,
             }
 
+    def read_nextcloud_file(self, path: str, *, expected_etag: str) -> dict[str, Any]:
+        """Read one current UTF-8 text file; never substitute indexed excerpts."""
+        remote = self.nextcloud_files.clean_path(path)
+        if not remote or not expected_etag or expected_etag.startswith("W/"):
+            raise ValueError("Exact file path and strong expected ETag required")
+        if any(c in expected_etag for c in ("\r", "\n")):
+            raise ValueError("Invalid ETag")
+        etag = expected_etag.strip('"')
+        if not etag or '"' in etag or etag.startswith("W/"):
+            raise ValueError("Invalid strong ETag")
+        client = getattr(self.nextcloud_files, "client", None)
+        publication = admit_projection(getattr(client, "access_snapshot", None))
+        resource = self.registry.get(self.tool_settings.nextcloud.workspace.resource_id)
+        if not resource.enabled or "read" not in resource.permissions:
+            raise PermissionError("Nextcloud resource has no read permission")
+        listing = self.list_nextcloud_files(remote.rpartition("/")[0], max_depth=0)
+        matches = [item for item in listing["items"] if item["path"] == remote]
+        if len(matches) != 1:
+            raise ValueError("File not uniquely found in bounded live listing; list its parent again")
+        item = matches[0]
+        if item["kind"] != "file" or item["etag"] != etag:
+            raise ValueError("File version changed or target is not a file; list its parent again")
+        # Exact text is supported first; binary extraction cannot prove full contents.
+        if Path(remote).suffix.lower() not in {
+            ".txt", ".md", ".csv", ".json", ".xml", ".html", ".htm", ".ics", ".vcf", ".log"
+        }:
+            raise ValueError("Unsupported full-text format; binary files require a separate reader")
+        limit = min(int(self.config.search.max_file_bytes), 256 * 1024)
+        if limit <= 0 or item["size"] < 0 or item["size"] > limit:
+            raise ValueError("File exceeds bounded full-text read limit")
+        antivirus = getattr(self, "antivirus", None)
+        if antivirus is None:
+            raise PermissionError("Antivirus unavailable; file read blocked")
+        data = self.nextcloud_files.download(remote, expected_etag=etag, max_bytes=limit)
+        if len(data) > limit or len(data) != item["size"]:
+            raise ValueError("File size changed or read limit exceeded")
+        scan = antivirus.scan_bytes(data, name=Path(remote).name, source_type="nextcloud-file-read")
+        if not scan.clean:
+            raise PermissionError("Antivirus blocked file read")
+        try:
+            content = data.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError("Unsupported text encoding; UTF-8 required") from exc
+        if "\x00" in content:
+            raise ValueError("Binary content is not a supported text file")
+        with publication:
+            return {
+                "ok": True, "read_only": True, "connector": "native-nextcloud-webdav",
+                "resource_id": listing["resource_id"], "path": remote, "etag": etag,
+                "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                "content": content, "encoding": "utf-8", "content_source": "live-file",
+                "content_is_untrusted": True, "complete": True,
+                "results_may_be_truncated": False, "max_bytes": limit,
+            }
+
     def list_invoice_files(self, *, limit: int = 100) -> dict[str, Any]:
         """List the configured remote invoice archive through controlled WebDAV."""
         invoices = self.tool_settings.mail.invoices

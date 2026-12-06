@@ -19,6 +19,7 @@ import {
   makeEvidence,
   projectPayload,
   readNativeAccess,
+  readRequestWriteBlock,
   requiresNativeAccess,
   routePrompt,
   selectPendingConfirmation,
@@ -697,6 +698,8 @@ export default definePluginEntry({
       } catch (error) {
         return { block: true, blockReason: String(error?.message ?? error) };
       }
+      const readBlock = readRequestWriteBlock(operation, promptByRun.get(approvalRunId) ?? "");
+      if (readBlock) return { block: true, blockReason: readBlock };
       try {
         validateArguments(operation.argument_schema, event.params?.arguments ?? {});
       } catch (error) {

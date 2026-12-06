@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Nextcloud erhaelt einen kontrollierten Live-Lesepfad fuer vollstaendige
+  UTF-8-Textdateien bis 256 KiB mit Profilpruefung, ETag-Bindung und Virenscan.
+  Der Agenten-Hook blockiert erkannte reine Leseanfragen vor einem
+  Nextcloud-Schreibdialog. Binaerdateien bleiben explizit nicht unterstuetzt.
+
 - Mail-Diagnosen erzeugen keine unvollendeten Verarbeitungslaufe mehr in der
   Performance-Telemetrie. Die Erfassung beginnt nur bei einem ausdruecklichen
   Verarbeitungslauf und endet mit dessen Ergebnis. Echte Abbrueche und

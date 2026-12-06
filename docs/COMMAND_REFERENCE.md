@@ -99,6 +99,7 @@ Konfigurationsfreie Sicht: `./scripts/assistant.sh tools list --catalog` und
 | Tool-ID | Modus | externe Wirkung | Approval | Verfuegbarkeit | Kommando | Doku | Test |
 |---|---|---:|---|---|---|---|---|
 | `nextcloud.list` | `read` | nein | `none` | `always` | `./scripts/assistant.sh nextcloud list --path "<path-optional>"` | `docs/NEXTCLOUD.md` | `tests/test_nextcloud_workspace_tools.py` |
+| `nextcloud.read` | `read` | nein | `none` | `always` | `./scripts/assistant.sh nextcloud read --path "<path>" --expected-etag "<etag>"` | `docs/NEXTCLOUD.md` | `tests/test_nextcloud_file_read.py` |
 | `nextcloud.sync` | `read` | nein | `none` | `always` | `./scripts/assistant.sh nextcloud sync` | `docs/NEXTCLOUD.md` | `tests/test_nextcloud_workspace_tools.py` |
 | `nextcloud.workspace.mkdir` | `write` | ja | `workspace-create` | `workspace-mkdir` | `./scripts/assistant.sh nextcloud mkdir --path "{workspace_root}/<Ordner>"` | `docs/NEXTCLOUD.md` | `tests/test_nextcloud_workspace_tools.py` |
 | `nextcloud.workspace.write-text` | `write` | ja | `workspace-create-only` | `workspace-write-text` | `printf "%s" "<Inhalt>" \| ./scripts/assistant.sh nextcloud write-text --path "{workspace_root}/<Datei>.md"` | `docs/NEXTCLOUD.md` | `tests/test_nextcloud_workspace_tools.py` |

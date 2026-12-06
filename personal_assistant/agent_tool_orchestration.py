@@ -406,7 +406,7 @@ def _route_definitions() -> list[dict[str, Any]]:
             "domain": "nextcloud",
             "patterns": [r"\bnextcloud\b", r"\bwebdav\b", r"\bcloud[- ]?datei"],
             "tool": _DOMAIN_TOOL_NAMES["nextcloud"]["read"],
-            "operations": ["nextcloud.list", "nextcloud.sync"],
+            "operations": ["nextcloud.list", "nextcloud.read", "nextcloud.sync"],
             "claim_classes": ["remote-state", "negative"],
         },
         {

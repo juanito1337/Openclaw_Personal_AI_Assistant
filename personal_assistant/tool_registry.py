@@ -58,7 +58,7 @@ def _live_tools(settings):
 
 def _enabled(definition: ToolDefinition, settings: ToolSettings) -> bool:
     if settings.nextcloud_access_mode != "legacy":
-        if definition.id == "nextcloud.list":
+        if definition.id in {"nextcloud.list", "nextcloud.read"}:
             return settings.nextcloud_files_list_effective or settings.nextcloud_files_list_recheck
         if definition.id == "nextcloud.sync":
             return settings.nextcloud_files_list_effective or any(

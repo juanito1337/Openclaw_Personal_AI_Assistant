@@ -16,6 +16,8 @@ def handle(args: argparse.Namespace, assistant: Any, emit: Callable[[Any], None]
         result = assistant.sync_nextcloud()
     elif command == "list":
         result = assistant.list_nextcloud_files(args.path, max_depth=args.max_depth)
+    elif command == "read":
+        result = assistant.read_nextcloud_file(args.path, expected_etag=args.expected_etag)
     elif command == "mkdir":
         result = assistant.workspace_mkdir(args.path)
     elif command == "upload":
