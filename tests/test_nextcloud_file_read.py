@@ -213,3 +213,20 @@ def test_managed_profile_and_live_transport(workspace, monkeypatch, case):
     if case == "off-child":
         assert not bounds
     assert all(method in ("GET", "PROPFIND") for method, _, _ in server.calls)
+
+
+def test_native_transport_preserves_split_utf8_file_content():
+    data = _node(r"""
+import {spawnJson} from './docker/openclaw-personal-assistant-plugin/runtime.js';
+const child = `
+process.stdout.write(Buffer.concat([Buffer.from('{"content":"'),Buffer.from([0xc3])]));
+setTimeout(()=>process.stdout.write(Buffer.from([0xa4,0xe2,0x82])),100);
+setTimeout(()=>process.stdout.write(Buffer.concat([Buffer.from([0xac]),Buffer.from('","complete":true}')])),200);
+`;
+const result = await spawnJson({executable:process.execPath,argv:['-e',child],stdin:null},
+ {tool_timeout_seconds:5,max_capture_bytes:1000},{cwd:process.cwd()});
+console.log(JSON.stringify(result));
+""")
+    assert data["returncode"] == 0
+    assert json.loads(data["stdout"]) == {"content": "ä€", "complete": True}
+    assert data["stdout_truncated"] is False

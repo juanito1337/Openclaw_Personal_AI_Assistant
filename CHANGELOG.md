@@ -6,6 +6,7 @@
   UTF-8-Textdateien bis 256 KiB mit Profilpruefung, ETag-Bindung und Virenscan.
   Der Agenten-Hook blockiert erkannte reine Leseanfragen vor einem
   Nextcloud-Schreibdialog. Binaerdateien bleiben explizit nicht unterstuetzt.
+  Der native Transport bewahrt UTF-8-Zeichen auch ueber Prozess-Ausgabebloecke hinweg.
 
 - Mail-Diagnosen erzeugen keine unvollendeten Verarbeitungslaufe mehr in der
   Performance-Telemetrie. Die Erfassung beginnt nur bei einem ausdruecklichen

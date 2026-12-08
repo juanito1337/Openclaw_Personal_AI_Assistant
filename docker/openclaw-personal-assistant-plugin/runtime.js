@@ -326,7 +326,8 @@ export async function spawnJson(invocation, limits, options = {}) {
       shell: false,
       detached: processGroup,
     });
-    let stdout = "";
+    const stdoutChunks = [];
+    let capturedBytes = 0;
     let stderr = "";
     let stdoutBytes = 0;
     let stdoutTruncated = false;
@@ -359,7 +360,7 @@ export async function spawnJson(invocation, limits, options = {}) {
     };
     const completed = (code, signal) => finish({
       returncode: stopError === "tool-timeout" ? 124 : stopError ? 130 : Number(code ?? 1),
-      stdout,
+      stdout: Buffer.concat(stdoutChunks).toString("utf8"),
       stderr,
       stdout_bytes: stdoutBytes,
       stdout_sha256: stdoutHash.digest("hex"),
@@ -384,13 +385,15 @@ export async function spawnJson(invocation, limits, options = {}) {
       stdoutBytes += data.length;
       stdoutHash.update(data);
       const maximum = Number(limits.max_capture_bytes ?? limits.max_output_bytes ?? 1_000_000);
-      if (Buffer.byteLength(stdout) + data.length <= maximum) stdout += data.toString();
-      else stdoutTruncated = true;
+      if (!stdoutTruncated && capturedBytes + data.length <= maximum) {
+        stdoutChunks.push(data);
+        capturedBytes += data.length;
+      } else stdoutTruncated = true;
     });
     child.stderr?.on("data", (chunk) => {
       stderr = bounded(stderr + String(chunk), limits.max_error_bytes);
     });
-    child.on("error", (error) => finish({ returncode: 127, stdout, stderr, error: error.message }));
+    child.on("error", (error) => finish({ returncode: 127, stdout: Buffer.concat(stdoutChunks).toString("utf8"), stderr, error: error.message }));
     child.on("close", (code, signal) => {
       if (settled) return;
       completed(code, signal);

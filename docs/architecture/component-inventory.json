@@ -101,7 +101,7 @@
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-12-03T01:48:54+01:00",
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -1537,7 +1537,7 @@
         "docs/architecture/adr/0009-typisierte-domaenen-toolvertraege.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-11-26T23:45:02+01:00",
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -2358,7 +2358,7 @@
         "docs/archive/README_PRE_M1.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-10-22T12:48:43+02:00",
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -6923,7 +6923,7 @@
         "docs/superpowers/plans/2026-11-26-chat-mail-dry-run.md"
       ],
       "line_coverage_percent": 85.46,
-      "last_git_change": "2026-11-26T23:45:02+01:00",
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -7190,7 +7190,7 @@
         "tests/test_clamd_socket_m14.py"
       ],
       "documentation_evidence": [],
-      "line_coverage_percent": 81.36,
+      "line_coverage_percent": 79.66,
       "last_git_change": "2026-11-27T12:02:05+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -7503,8 +7503,8 @@
         "docs/NEXTCLOUD_REUSE_COMPARISON.md",
         "docs/architecture/legacy-decisions.json"
       ],
-      "line_coverage_percent": 39.22,
-      "last_git_change": "2026-08-17T20:11:59+02:00",
+      "line_coverage_percent": 43.64,
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -7720,7 +7720,7 @@
         "docs/architecture/legacy-decisions.json"
       ],
       "line_coverage_percent": 100.0,
-      "last_git_change": "2026-11-23T08:53:56+01:00",
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -8113,8 +8113,8 @@
         "docs/QUALITY_CONSOLIDATION_M16.md",
         "docs/architecture/legacy-decisions.json"
       ],
-      "line_coverage_percent": 78.66,
-      "last_git_change": "2026-11-22T09:21:55+01:00",
+      "line_coverage_percent": 79.07,
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -10169,8 +10169,8 @@
         "docs/NEXTCLOUD_REUSE_COMPARISON.md",
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md"
       ],
-      "line_coverage_percent": 81.78,
-      "last_git_change": "2026-11-22T09:21:55+01:00",
+      "line_coverage_percent": 84.82,
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -10450,7 +10450,7 @@
       "test_evidence": [],
       "documentation_evidence": [],
       "line_coverage_percent": 100.0,
-      "last_git_change": "2026-11-23T08:53:56+01:00",
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -10567,7 +10567,7 @@
         "docs/architecture/legacy-decisions.json"
       ],
       "line_coverage_percent": 100.0,
-      "last_git_change": "2026-10-22T12:48:43+02:00",
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -10761,7 +10761,7 @@
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md"
       ],
       "line_coverage_percent": 95.71,
-      "last_git_change": "2026-11-22T09:21:55+01:00",
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -12775,7 +12775,7 @@
         "skills/personal-assistant/references/commands.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-11-26T15:33:42+01:00",
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -12921,7 +12921,7 @@
         "skills/personal-assistant/references/runtime-security.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-11-26T23:45:02+01:00",
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -14574,7 +14574,7 @@
         "skills/personal-assistant/references/tool-contract.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-11-23T08:53:56+01:00",
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -15442,7 +15442,7 @@
         "skills/personal-assistant/references/tool-contract.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": null,
+      "last_git_change": "2026-12-06T22:20:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
