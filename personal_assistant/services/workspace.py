@@ -129,16 +129,24 @@ class WorkspaceServiceMixin:
                 "items": items,
             }
 
-    def read_nextcloud_file(self, path: str, *, expected_etag: str) -> dict[str, Any]:
-        """Read one current UTF-8 text file; never substitute indexed excerpts."""
+    def read_nextcloud_file(self, path: str, *, expected_etag: str | None = None) -> dict[str, Any]:
+        """Read current text in one call, always bound to a verified live version."""
         remote = self.nextcloud_files.clean_path(path)
-        if not remote or not expected_etag or expected_etag.startswith("W/"):
-            raise ValueError("Exact file path and strong expected ETag required")
-        if any(c in expected_etag for c in ("\r", "\n")):
-            raise ValueError("Invalid ETag")
-        etag = expected_etag.strip('"')
-        if not etag or '"' in etag or etag.startswith("W/"):
-            raise ValueError("Invalid strong ETag")
+        if not remote:
+            raise ValueError("Exact file path required")
+
+        def strong_etag(value: str) -> str:
+            if not isinstance(value, str) or not value or value.startswith("W/"):
+                raise ValueError("Strong ETag required")
+            if any(ord(c) <= 32 or ord(c) == 127 for c in value):
+                raise ValueError("Invalid ETag")
+            if value.startswith('"') and value.endswith('"'):
+                value = value[1:-1]
+            if not value or '"' in value or value.startswith("W/") or value != value.strip():
+                raise ValueError("Invalid strong ETag")
+            return value
+
+        expected = strong_etag(expected_etag) if expected_etag is not None else None
         client = getattr(self.nextcloud_files, "client", None)
         publication = admit_projection(getattr(client, "access_snapshot", None))
         resource = self.registry.get(self.tool_settings.nextcloud.workspace.resource_id)
@@ -149,7 +157,8 @@ class WorkspaceServiceMixin:
         if len(matches) != 1:
             raise ValueError("File not uniquely found in bounded live listing; list its parent again")
         item = matches[0]
-        if item["kind"] != "file" or item["etag"] != etag:
+        etag = strong_etag(item["etag"])
+        if item["kind"] != "file" or (expected is not None and etag != expected):
             raise ValueError("File version changed or target is not a file; list its parent again")
         # Exact text is supported first; binary extraction cannot prove full contents.
         if Path(remote).suffix.lower() not in {
@@ -179,6 +188,7 @@ class WorkspaceServiceMixin:
                 "ok": True, "read_only": True, "connector": "native-nextcloud-webdav",
                 "resource_id": listing["resource_id"], "path": remote, "etag": etag,
                 "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                "mime_type": item["mime_type"], "modified_at": item["modified_at"],
                 "content": content, "encoding": "utf-8", "content_source": "live-file",
                 "content_is_untrusted": True, "complete": True,
                 "results_may_be_truncated": False, "max_bytes": limit,

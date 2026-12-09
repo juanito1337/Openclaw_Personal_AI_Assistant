@@ -104,7 +104,7 @@ den fuehrenden Launcher durch `/opt/openclaw-agent/scripts/assistant.sh` ersetze
 | Tool-ID | Modus | externe Wirkung | Approval | Verfuegbarkeit | Kommando | Test |
 |---|---|---:|---|---|---|---|
 | `nextcloud.list` | `read` | nein | `none` | `always` | `./scripts/assistant.sh nextcloud list --path "<path-optional>"` | `tests/test_nextcloud_workspace_tools.py` |
-| `nextcloud.read` | `read` | nein | `none` | `always` | `./scripts/assistant.sh nextcloud read --path "<path>" --expected-etag "<etag>"` | `tests/test_nextcloud_file_read.py` |
+| `nextcloud.read` | `read` | nein | `none` | `always` | `./scripts/assistant.sh nextcloud read --path "<path>" --expected-etag "<etag-optional>"` | `tests/test_nextcloud_file_read.py` |
 | `nextcloud.sync` | `read` | nein | `none` | `always` | `./scripts/assistant.sh nextcloud sync` | `tests/test_nextcloud_workspace_tools.py` |
 | `nextcloud.workspace.mkdir` | `write` | ja | `workspace-create` | `workspace-mkdir` | `./scripts/assistant.sh nextcloud mkdir --path "{workspace_root}/<Ordner>"` | `tests/test_nextcloud_workspace_tools.py` |
 | `nextcloud.workspace.write-text` | `write` | ja | `workspace-create-only` | `workspace-write-text` | `printf "%s" "<Inhalt>" \| ./scripts/assistant.sh nextcloud write-text --path "{workspace_root}/<Datei>.md"` | `tests/test_nextcloud_workspace_tools.py` |

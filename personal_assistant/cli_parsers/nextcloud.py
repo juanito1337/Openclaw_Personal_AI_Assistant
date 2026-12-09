@@ -17,7 +17,7 @@ def add_commands(sub: Any) -> None:
     nc_list.add_argument("--max-depth", type=int, default=3)
     nc_read = nc_sub.add_parser("read", help="Eine aktuelle UTF-8-Datei vollstaendig und virengeprueft lesen")
     nc_read.add_argument("--path", required=True)
-    nc_read.add_argument("--expected-etag", required=True)
+    nc_read.add_argument("--expected-etag", default=None, help="Optional: exakt diese Dateiversion lesen")
     nc_mkdir = nc_sub.add_parser("mkdir", help="Ordner innerhalb des erlaubten Arbeitsbereichs anlegen")
     nc_mkdir.add_argument("--path", required=True)
     nc_upload = nc_sub.add_parser("upload", help="Datei aus der kontrollierten Outbox create-only hochladen")

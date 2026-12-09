@@ -79,10 +79,12 @@ account's resource identity or a hardcoded `Assistent/` root.
 
 ## Vollstaendiges Lesen einer Textdatei
 
-`nextcloud read --path "Assistent/beispiel.txt" --expected-etag "<ETag>"`
-liest genau eine aktuelle Datei ueber den vorhandenen Connector. Zuerst den
-Elternordner mit `nextcloud list --path "Assistent"` auflisten und dessen
-exakten Dateipfad und ETag verwenden. Das native Werkzeug ist
+`nextcloud read --path "Assistent/beispiel.txt"` liest genau eine aktuelle
+Datei inklusive Metadaten ueber den vorhandenen Connector. Bei bekanntem
+Dateipfad direkt lesen; eine vorherige Liste ist nicht erforderlich. Das Werkzeug
+ermittelt intern die starke ETag im erlaubten Elternordner und bindet den Download
+an diese Version. Optional begrenzt `--expected-etag "<ETag>"` den Zugriff auf
+eine ausdruecklich bestimmte Version; leere oder ungueltige Werte sind Fehler. Das native Werkzeug ist
 `nextcloud.read` in `personal_assistant_nextcloud_read`.
 
 Unterstuetzt werden UTF-8-Dateien mit den Endungen txt, md, csv, json, xml,

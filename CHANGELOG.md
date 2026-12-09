@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Nextcloud-Textdateien lassen sich bei bekanntem Pfad mit einem einzigen
+  Lesewerkzeugaufruf abrufen. Starke ETag und Metadaten werden intern ermittelt;
+  bedingter Download, Profilrechte und Virenscan bleiben verpflichtend.
+
 - Nextcloud erhaelt einen kontrollierten Live-Lesepfad fuer vollstaendige
   UTF-8-Textdateien bis 256 KiB mit Profilpruefung, ETag-Bindung und Virenscan.
   Der Agenten-Hook blockiert erkannte reine Leseanfragen vor einem

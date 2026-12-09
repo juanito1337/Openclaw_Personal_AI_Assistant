@@ -66,8 +66,10 @@ index may supplement an explicitly broad search, but it does not prove that a
 remote object or configured capability is absent.
 
 A request mentioning a Nextcloud file, document, WebDAV path or the `Assistent/`
-tree is already enough to trigger this connector. Read `resources status` and
-list the requested path inside its reported roots before asking Jan for a local
+tree is already enough to trigger this connector. For a known exact text-file
+path, call `nextcloud.read` directly; its internal checks enforce profile rights.
+For folder browsing or unknown paths, read `resources status` and list the
+requested folder inside its reported roots before asking Jan for a local
 mount, host path, API, another skill or an upload. In active access mode, use the
 exact allowed roots from status, for example `nextcloud list --path "Assistent"`.
 An account-root listing is available only when that root is authorized. Managed
@@ -207,9 +209,13 @@ internal note replaced the CalDAV update.
 
 ## Reading file contents
 
-For an exact file-content request, list the parent folder and select the exact
-path and strong ETag. Use `nextcloud read --path "<path>" --expected-etag "<etag>"`
-(native `nextcloud.read`). It returns current, scanned UTF-8 text up to 256 KiB
+For a known exact file path, call `nextcloud.read` directly with only `path`
+(CLI: `nextcloud read --path "<path>"`). Do not list the file or parent first.
+The tool resolves the current strong ETag internally and performs a conditional
+download, returning content plus MIME type, modified time, size and version.
+Only supply optional `expected_etag` when a specific version is required.
+Use `nextcloud.list` for browsing folders when the path is unknown.
+The read returns current, scanned UTF-8 text up to 256 KiB
 within existing profile rights. Check `complete` and `results_may_be_truncated`.
 Unsupported binary formats and encodings fail explicitly. Search excerpts are
 not complete live file content. Never call write-text, upload or another write

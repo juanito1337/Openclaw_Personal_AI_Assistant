@@ -406,7 +406,7 @@ def _route_definitions() -> list[dict[str, Any]]:
             "domain": "nextcloud",
             "patterns": [r"\bnextcloud\b", r"\bwebdav\b", r"\bcloud[- ]?datei"],
             "tool": _DOMAIN_TOOL_NAMES["nextcloud"]["read"],
-            "operations": ["nextcloud.list", "nextcloud.read", "nextcloud.sync"],
+            "operations": ["nextcloud.read", "nextcloud.list", "nextcloud.sync"],
             "claim_classes": ["remote-state", "negative"],
         },
         {
@@ -815,6 +815,16 @@ def build_native_tool_contract() -> dict[str, Any]:
                     "Schaltflaeche oder exaktes /approve <ID> allow-once des aktuellen Dialogs "
                     "verwenden. missing-or-stale-bound-approval bedeutet sicher nicht ausgefuehrt "
                     "und darf nicht automatisch wiederholt werden."
+                )
+            elif domain == "nextcloud" and kind == "read":
+                domain_guidance = (
+                    " Bei bekanntem Dateipfad direkt operation=nextcloud.read mit "
+                    "arguments.path aufrufen. Das liefert vollstaendigen UTF-8-Inhalt "
+                    "und Metadaten bis 256 KiB. Keine vorherige Dateiliste erforderlich: "
+                    "die starke ETag wird intern ermittelt und beim Download geprueft. "
+                    "arguments.expected_etag nur fuer eine ausdruecklich bestimmte Version "
+                    "angeben. nextcloud.list ist fuer Ordner, nicht fuer Dateipfade. "
+                    "Zum Lesen niemals ein Schreibwerkzeug verwenden."
                 )
             elif domain == "portfolio" and kind == "read":
                 domain_guidance = (

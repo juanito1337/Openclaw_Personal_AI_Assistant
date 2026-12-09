@@ -166,8 +166,11 @@ console.log(JSON.stringify({blocked:result?.block??false,approval:Boolean(result
     assert not got["blocked"] and got["approval"] and got["calls"] == 0
 
 
-@pytest.mark.parametrize("case", ["allowed", "off-child", "revoked-during-scan", "conflict"])
-def test_managed_profile_and_live_transport(workspace, monkeypatch, case):
+@pytest.mark.parametrize(
+    "case", ["allowed", "off-child", "revoked-during-scan", "conflict", "invalid-live-etag"]
+)
+@pytest.mark.parametrize("expected_etag", ["tag", None])
+def test_managed_profile_and_live_transport(workspace, monkeypatch, case, expected_etag):
     from xml.etree import ElementTree as ET
 
     from test_nextcloud_access import update_policy
@@ -189,6 +192,9 @@ def test_managed_profile_and_live_transport(workspace, monkeypatch, case):
                 return replace(result, status=412)
         if method == "PROPFIND" and result.status == 207:
             root = ET.fromstring(result.data)
+            if case == "invalid-live-etag":
+                for prop in root.iter(q(DAV, "getetag")):
+                    prop.text = "   "
             for prop in root.iter(q(DAV, "getcontentlength")):
                 prop.text = "9"
             result = replace(result, data=ET.tostring(root))
@@ -205,12 +211,15 @@ def test_managed_profile_and_live_transport(workspace, monkeypatch, case):
         pa.antivirus.scan_bytes.side_effect = revoke
     path = "Belege/Privat/test.txt" if case == "off-child" else "Belege/test.txt"
     if case == "allowed":
-        assert pa.read_nextcloud_file(path, expected_etag="tag")["content"] == "live text"
+        assert pa.read_nextcloud_file(path, expected_etag=expected_etag)["content"] == "live text"
         assert bounds == [256 * 1024]
+    elif case == "invalid-live-etag":
+        with pytest.raises(ValueError):
+            pa.read_nextcloud_file(path, expected_etag=expected_etag)
     else:
         with pytest.raises((PermissionError, RuntimeError)):
-            pa.read_nextcloud_file(path, expected_etag="tag")
-    if case == "off-child":
+            pa.read_nextcloud_file(path, expected_etag=expected_etag)
+    if case in {"off-child", "invalid-live-etag"}:
         assert not bounds
     assert all(method in ("GET", "PROPFIND") for method, _, _ in server.calls)
 
@@ -230,3 +239,43 @@ console.log(JSON.stringify(result));
     assert data["returncode"] == 0
     assert json.loads(data["stdout"]) == {"content": "ä€", "complete": True}
     assert data["stdout_truncated"] is False
+
+
+def test_path_only_read_resolves_version_and_returns_metadata(reader):
+    result = reader.read_nextcloud_file('Assistent/test.txt')
+    assert result['content'] == 'Exact <text>\nZeile ä\n'
+    assert result['etag'] == 'v1'
+    assert result['mime_type'] == 'text/plain'
+    assert result['modified_at'] == ''
+    assert 'items' not in result
+    reader.nextcloud_files.download.assert_called_once_with(
+        'Assistent/test.txt', expected_etag='v1', max_bytes=128
+    )
+
+
+@pytest.mark.parametrize(
+    'etag', ['', 'W/"v1"', 'v1\r\nInjected: yes', '""', 'v"1', '   ', ' v1', 'v1 ', '\u00a0', '\u2003']
+)
+def test_path_only_read_rejects_invalid_live_etag(reader, etag):
+    reader.nextcloud_files.list_folder.return_value = [
+        replace(reader.nextcloud_files.list_folder.return_value[0], etag=etag)
+    ]
+    with pytest.raises(ValueError):
+        reader.read_nextcloud_file('Assistent/test.txt')
+    reader.nextcloud_files.download.assert_not_called()
+
+
+def test_path_only_native_invocation_and_cli():
+    from personal_assistant.cli import parser
+
+    got = _node(r"""
+import fs from 'node:fs';
+import {compileInvocation} from './docker/openclaw-personal-assistant-plugin/runtime.js';
+const contract=JSON.parse(fs.readFileSync(
+ './docker/openclaw-personal-assistant-plugin/generated-tools.json','utf8'));
+const op=contract.operations.find(o=>o.tool_id==='nextcloud.read');
+console.log(JSON.stringify(compileInvocation(op,{path:'Assistent/test.txt'})));
+""")
+    assert got['argv'] == ['nextcloud', 'read', '--path', 'Assistent/test.txt']
+    args = parser().parse_args(got['argv'])
+    assert args.expected_etag is None
