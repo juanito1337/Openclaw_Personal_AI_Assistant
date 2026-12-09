@@ -429,3 +429,40 @@ test("an opaque revocation is a signed Off-only edit with closed fields", async 
     assert.throws(() => validateSetupRequest({operation:"access.preview",parameters:{...parameters,edits}}));
   }
 });
+
+test('invoice setup accepts only account-bound explicit folder selection', () => {
+  const parameters = { account_id: 'nextcloud-account-' + 'a'.repeat(16), expected_revision: 'b'.repeat(32), folder: 'Belege/Privat', file_id: '123', enabled: false };
+  assert.equal(validateSetupRequest({ operation: 'invoices.configure', parameters }).operation, 'invoices.configure');
+  for (const change of [{ enabled: 'true' }, { file_id: '' }, { account_id: 'other' }, { secret: 'no' }]) {
+    assert.throws(() => validateSetupRequest({ operation: 'invoices.configure', parameters: { ...parameters, ...change } }));
+  }
+});
+
+test('invoice runtime keeps local observations bound to saved destination and strips private fields', async () => {
+  const connection = { ...savedConnection(), invoice_archive: { configured: true, resource_id: 'files-one', folder: 'Belege' } };
+  const process = { schema_version: 1, source: 'invoice-process-observation', state: 'failed', resource_id: 'files-one', folder: 'Belege', observed_at: Date.now()/1000, stages: Object.fromEntries(['incoming','antivirus','extraction','validation','pdf','register'].map(name => [name, { state: name === 'register' ? 'failed' : 'success', observed_at: Date.now()/1000, code: '' }])), code: 'invoice-register-failed', secret: 'private' };
+  const api = registration(async () => connection, { runtimeExecute: async () => runtimeResult(), invoiceRuntimeExecute: async () => ({ returncode: 1, stdout: JSON.stringify({ process }), stdout_truncated: false }) });
+  const result = await dispatch(api);
+  assert.equal(result[1].invoice_runtime.state, 'failed');
+  assert.equal(result[1].invoice_runtime.stages.pdf.state, 'success');
+  assert.equal(JSON.stringify(result).includes('private'), false);
+  process.folder = 'Other';
+  assert.equal((await dispatch(api))[1].invoice_runtime.state, 'unknown');
+});
+
+test('invoice correction uses signed closed parameters and fixed argv', async () => {
+  const parameters = {attachment_hash:'a'.repeat(64),expected_record_sha256:'b'.repeat(64),date:'2026-01-02',
+    number:'$(never-execute)',supplier:'Fixture',category:'Test',gross:'119,00',net:'100,00',tax:'19,00',currency:'EUR',due_date:''};
+  for (const change of [{extra:'no'},{expected_record_sha256:'bad'},{supplier:'bad\nvalue'}]) {
+    assert.throws(() => validateSetupRequest({operation:'invoices.correct',parameters:{...parameters,...change}}));
+  }
+  const calls = [];
+  const api = registration(async () => ({...savedConnection(),invoice_archive:{configured:true,archive_id:'archive-one'}}), {
+    runtimeExecute:async () => runtimeResult(), invoiceRuntimeExecute:async request => {
+      calls.push(request); return {returncode:0,stdout:JSON.stringify({ok:true}),stdout_truncated:false};
+    }});
+  const result = await dispatch(api, client(), {operation:'invoices.correct',parameters,proof:proof('invoices.correct',parameters)});
+  assert.equal(result[1].invoice_review.state,'corrected');
+  assert.deepEqual(calls[0].argv.slice(0,4),['invoices','correct','--hash='+parameters.attachment_hash,'--expected-record-sha256='+parameters.expected_record_sha256]);
+  assert.ok(calls[0].argv.includes('--number=$(never-execute)'));
+});

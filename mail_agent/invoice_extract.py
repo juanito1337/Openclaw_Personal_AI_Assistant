@@ -1183,6 +1183,26 @@ def _category_field(text: str, supplier: str) -> FieldValue:
 
 
 def _finalize_metadata(metadata: InvoiceMetadata) -> InvoiceMetadata:
+    # Fusion can combine individually valid candidates into an invalid triple.
+    # Confirm only after checking the final values, independent of extraction source.
+    gross, net, tax = (
+        amount_to_cents(field.value)
+        for field in (metadata.gross_amount, metadata.net_amount, metadata.tax_amount)
+    )
+    reasons = []
+    if gross is not None and tax is not None:
+        if abs(tax) > abs(gross) + AMOUNT_ARITHMETIC_TOLERANCE_CENTS:
+            reasons.append("amount:tax-exceeds-gross")
+        if gross and tax and (gross < 0) != (tax < 0):
+            reasons.append("amount:sign-mismatch")
+    if gross is not None and net is not None and gross and net and (gross < 0) != (net < 0):
+        reasons.append("amount:sign-mismatch")
+    if (
+        gross is not None and net is not None and tax is not None
+        and abs(gross - net - tax) > AMOUNT_ARITHMETIC_TOLERANCE_CENTS
+    ):
+        reasons.append("amount:arithmetic-mismatch")
+    metadata.review_reasons.extend(reason for reason in reasons if reason not in metadata.review_reasons)
     standard_issues = {
         "Rechnungsdatum nicht eindeutig",
         "Rechnungsnummer nicht eindeutig",

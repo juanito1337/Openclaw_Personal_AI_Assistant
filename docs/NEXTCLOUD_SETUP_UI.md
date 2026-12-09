@@ -357,3 +357,63 @@ nach dem Update laden koennen.
 Architektur und Speichergrenzen stehen in [ADR-0051](architecture/adr/0051-openclaw-einrichtung-und-nextcloud-konto.md),
 im [Datenkatalog](architecture/DATA_CATALOG.md) und in den
 [Vertrauensgrenzen](architecture/TRUST_BOUNDARIES.md).
+
+## Rechnungsablage
+
+Der Bereich **Rechnungen** verwendet das verbundene Konto. **Nextcloud-Ordner
+auswaehlen** oeffnet den vorhandenen Ordnerbrowser. Nach einer erfolgreichen
+Einzelpruefung kann **Diesen Ordner fuer Rechnungen auswaehlen** den Basisordner
+uebernehmen. Erst **Rechnungsablage speichern** speichert Auswahl und den separat
+gewaehlten Aktivierungszustand. Die Auswahl erteilt keine allgemeinen Dateirechte.
+Lesen, Dateien erstellen und Unterordner anlegen muessen bereits freigegeben sein.
+
+Die Archividentitaet umfasst Konto, Dateiressource, Pfad und stabile Nextcloud-
+Ordner-ID. Ein anderes Konto oder ein ersetzter Ordner erbt weder Dublettenstatus
+noch Prozessbeobachtungen. Ein laufender Mailprozess bricht bei geaenderter
+Archivzuordnung ab und muss mit aktuellen Einstellungen neu starten.
+
+**Verarbeitung** zeigt die letzte lokale Beobachtung fuer Eingang, Virenpruefung,
+Texterkennung, Datenpruefung, PDF-Ablage und Jahresregister. Ein gespeicherter
+Konfigurationszustand ist kein Laufnachweis. Beobachtungen laufen nach 24 Stunden
+ab; bei mehreren Anhaengen hat jede Stufe ihre eigene letzte Beobachtung. Eine
+Dublettenentscheidung ist ausdruecklich kein aktueller Bestandsnachweis.
+
+**Nextcloud-Bestand pruefen** liest die vorhandenen PDFs und Jahresregister und
+vergleicht sie mit lokalen Metadaten. Die Uebersicht zeigt Fehlstellen, zusaetzliche
+PDFs, Groessenabweichungen, Metadatenkonflikte und zuordenbare Altbelege. Der
+Vergleich prueft Dateibestand und Metadaten, nicht den binaeren Inhalt jeder PDF.
+
+**Gepruefte Altbelege diesem Archiv zuordnen** aendert ausschliesslich die lokale
+Archividentitaet fuer die zuvor angezeigte Vorschau. Pfad, SHA256-Eintrag,
+Registerwerte und Dateigroesse muessen uebereinstimmen, die PDF muss vorhanden
+sein. Ein unvollstaendiger Bestand, doppelte Registerhashes oder geaenderte
+Datensaetze verhindern die Uebernahme. Fehlende Belege bleiben ungebundener
+Altbestand. PDFs und Rechnungswerte werden dabei nicht veraendert.
+
+Die Mail-Datenbank migriert auf Schema 6. Bestehende Datensaetze behalten ihre
+IDs und Auditverweise und bleiben zunaechst ungebunden. Vor Auslieferung ist das
+normale verifizierte Release-Backup erforderlich. Ein Image-Rollback ohne
+passende Datenbankwiederherstellung ist nach dieser Migration nicht ausreichend.
+
+Neue Registeraktualisierungen erhalten bestehende Hashzeilen und lehnen
+abweichende vorhandene Werte ab, statt manuelle Nextcloud-Korrekturen zu
+ueberschreiben. Solche Konflikte benoetigen eine gesonderte gepruefte Korrektur;
+die Automatik meldet den fehlgeschlagenen Registerschritt.
+
+**Prueffaelle laden** zeigt die erkannten Werte und begrenzte Belegstellen.
+Nach dem Bearbeiten sind **Aenderungen pruefen**, die Bestaetigung anhand des
+Belegs und die ausdrueckliche Uebernahme erforderlich. Der Datensatz-Digest
+verhindert die Uebernahme einer veralteten Ansicht. Die PDF bleibt unveraendert;
+die betroffenen Jahresregister werden bedingt geschrieben und zurueckgelesen,
+bevor die lokalen Metadaten als manuell bestaetigt gelten. Nach einem Abbruch
+muss dieselbe ausstehende Korrektur wiederholt werden; abweichende Vorschlaege
+bleiben bis zur Aufloesung gesperrt.
+
+Die bisherige automatische `reprocess-apply`- und produktive `backfill`-Uebernahme ist fuer kontogebundene
+Archive gesperrt, weil ihr lokaler Vorab-Commit nicht zur strengen Registerpruefung
+passt. Fuer diese Archive ist die gepruefte Korrektur im Setup der unterstuetzte
+Weg. Die schreibfreie Reprocessing-Vorschau bleibt verfuegbar.
+
+Bereits zugeordnete Altbelege ohne Extraktionsstatus werden bei einem erneuten
+Maileingang nicht automatisch umgeschrieben. Sie bleiben zur geprueften Korrektur
+im Setup sichtbar; die Automatik darf vorhandene Registerwerte nicht entwerten.

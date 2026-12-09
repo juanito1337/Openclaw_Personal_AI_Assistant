@@ -287,6 +287,7 @@ def build_parser() -> argparse.ArgumentParser:
     inv_correct.add_argument("--tax", default="")
     inv_correct.add_argument("--currency", default="EUR")
     inv_correct.add_argument("--due-date", default="")
+    inv_correct.add_argument("--expected-record-sha256", default="")
     inv_correct.add_argument("--yes", action="store_true")
     sub.add_parser("test-config", help="Konfiguration laden und Pfade ausgeben")
     sub.add_parser("guide", help="Zustand pruefen und konkrete naechste Schritte anzeigen")
@@ -907,6 +908,9 @@ def _handle_onboard(config: Config) -> int:
 
 def _invoice_row(row: object) -> dict[str, object]:
     item = dict(row)  # sqlite3.Row
+    from .invoice_correction import record_digest
+
+    item["record_sha256"] = record_digest(row)
     raw = str(item.pop("extraction_json", "") or "")
     if raw:
         try:
@@ -1202,7 +1206,20 @@ def _handle_invoices(args: argparse.Namespace, config: Config) -> int:
                 "confirmed": len(storage.list_invoices(extraction_status="confirmed", limit=5000))
                 + len(storage.list_invoices(extraction_status="confirmed-manual", limit=5000)),
             }
+            from .invoice_process_status import read_process_status
+
+            process_status = read_process_status(
+                storage.path,
+                invoice_tool.resource_id,
+                invoice_tool.folder,
+                archive_id=storage.invoice_archive_id,
+            )
             payload = {
+                "process": process_status,
+                "archive_identity": storage.invoice_archive_id,
+                "legacy_unbound_records": storage.connection.execute(
+                    "SELECT COUNT(*) FROM invoices WHERE archive_id = ''"
+                ).fetchone()[0],
                 # This result assesses local diagnostics, never integration health.
                 "scope": "local-invoice-diagnostics",
                 "ok": bool(ocr.get("ok")) and invoice_tool.enabled,
@@ -1212,7 +1229,9 @@ def _handle_invoices(args: argparse.Namespace, config: Config) -> int:
                 "remote_state_verified": False,
                 "local_evidence": {
                     "source": "invoice-sqlite",
-                    "scope": "stored-invoice-metadata-all-recorded-accounts",
+                    "scope": "stored-invoice-metadata-selected-archive"
+                    if storage.invoice_archive_id
+                    else "stored-invoice-metadata-legacy-unbound",
                     "observed_at": checked_at,
                     "freshness": "current-local-read",
                     "complete": counts["all"] < 5000,
@@ -1235,7 +1254,9 @@ def _handle_invoices(args: argparse.Namespace, config: Config) -> int:
             payload = {
                 "ok": True,
                 "source": "invoice-sqlite",
-                "scope": "stored-invoice-metadata-all-recorded-accounts",
+                "scope": "stored-invoice-metadata-selected-archive"
+                if storage.invoice_archive_id
+                else "stored-invoice-metadata-legacy-unbound",
                 "checked_at": now_utc_iso(),
                 "remote_state_verified": False,
                 "complete": len(rows) < limit,
@@ -1244,6 +1265,7 @@ def _handle_invoices(args: argparse.Namespace, config: Config) -> int:
                 "filters": {"register_year": year, "extraction_status": status},
                 "ordering": "last-metadata-update-desc",
                 "count": len(rows),
+                "archive_identity": storage.invoice_archive_id,
                 "records": [_invoice_row(row) for row in rows],
             }
             print(json.dumps(payload, indent=2, ensure_ascii=False, default=str))
@@ -1287,6 +1309,8 @@ def _handle_invoices(args: argparse.Namespace, config: Config) -> int:
             tools = load_tool_settings()
             invoice_tool = tools.mail.invoices
             initial = _require_invoice_archive(invoice_tool)
+            if initial.mode == "active" and not args.dry_run:
+                raise PermissionError("managed-backfill-use-reviewed-correction")
             candidates = [
                 row for row in storage.list_invoice_backfill_candidates(limit=max(1, args.limit))
                 if _backfill_year(row) == year
@@ -1403,6 +1427,51 @@ def _handle_invoices(args: argparse.Namespace, config: Config) -> int:
             tax = amount_to_cents(args.tax) if args.tax else None
             if gross is None:
                 raise ValueError("--gross ist kein gueltiger Betrag")
+            if args.net and net is None:
+                raise ValueError("--net ist kein gueltiger Betrag")
+            if args.tax and tax is None:
+                raise ValueError("--tax ist kein gueltiger Betrag")
+            if initial.mode == "active":
+                from .invoice_correction import correct_invoice
+
+                bridge = PersonalAssistantActionBridge(dry_run=False)
+
+                def sync_corrected(year, data, previous):
+                    path = register.remote_path_for_year(year, invoice_tool.folder)
+                    result = bridge.sync_invoice_register(
+                        data=data,
+                        year=year,
+                        remote_path=path,
+                        resource_id=invoice_tool.resource_id,
+                        approved_previous_rows=previous,
+                    )
+                    if not result.ok:
+                        raise RuntimeError("invoice-correction-register-failed: " + result.status)
+                    return bridge.read_invoice_register(
+                        remote_path=path, resource_id=invoice_tool.resource_id
+                    )
+
+                with archive_access(initial):
+                    result = correct_invoice(
+                        storage,
+                        args.attachment_hash,
+                        getattr(args, "expected_record_sha256", ""),
+                        {
+                            "invoice_date": invoice_date,
+                            "invoice_number": args.invoice_number.strip(),
+                            "supplier": args.supplier.strip(),
+                            "category": args.category.strip(),
+                            "gross_amount_cents": gross,
+                            "net_amount_cents": net,
+                            "tax_amount_cents": tax,
+                            "currency": args.currency.strip().upper(),
+                            "due_date": due_date,
+                        },
+                        folder=invoice_tool.folder,
+                        sync=sync_corrected,
+                    )
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+                return 0
             with archive_access(initial):
                 old_year, new_year = storage.correct_invoice_metadata(
                     args.attachment_hash,

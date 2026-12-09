@@ -61,6 +61,8 @@ def _readonly_connection(database: Path) -> sqlite3.Connection:
 
 
 def _joined_invoice(connection: sqlite3.Connection, attachment_hash: str) -> dict[str, object] | None:
+    from personal_assistant.nextcloud_connection import current_archive_identity
+
     row = connection.execute(
         """
         SELECT i.*, m.message_id AS message_id, m.mailbox_id AS mailbox_id,
@@ -69,9 +71,9 @@ def _joined_invoice(connection: sqlite3.Connection, attachment_hash: str) -> dic
                m.received_at AS message_received_at
         FROM invoices i
         LEFT JOIN messages m ON m.stable_key = i.stable_key
-        WHERE i.attachment_hash = ?
+        WHERE i.attachment_hash = ? AND i.archive_id = ?
         """,
-        (attachment_hash,),
+        (attachment_hash, current_archive_identity()),
     ).fetchone()
     return dict(row) if row is not None else None
 
@@ -505,6 +507,11 @@ def run_reprocess_apply(
     local_applied = False
     local_state_present = False
     try:
+        if initial.mode == "active":
+            raise ApplyRejected(
+                "managed-reprocess-use-reviewed-correction",
+                "Im kontogebundenen Archiv die gepruefte Korrektur im Setup verwenden",
+            )
         item, existing_audit = _read_state(database, attachment_hash, expected_preview_sha256)
         local_state_present = existing_audit is not None
         if item is None:

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Rechnungs-Setup mit kontogebundener Nextcloud-Ordnerauswahl, Aktivieren/Pausieren,
+  Prozessbeobachtungen und Bestandsabgleich. Altbelege koennen nach einer
+  driftgeschuetzten Vorschau lokal dem ausgewaehlten Archiv zugeordnet werden.
+- Mail-Schema 6 trennt Rechnungen nach Konto und stabiler Archivordneridentitaet;
+  alte Datensaetze und Auditverweise bleiben erhalten. Registerupdates verwenden
+  bedingte Schreibzugriffe und schuetzen vorhandene Zeilen und manuelle Werte.
+- Die abschliessende Rechnungsbestaetigung prueft auch nach einer Feldfusion die
+  Betragsarithmetik erneut; widerspruechliche Summen bleiben in Pruefung.
+
 - Nextcloud-Textdateien lassen sich bei bekanntem Pfad mit einem einzigen
   Lesewerkzeugaufruf abrufen. Starke ETag und Metadaten werden intern ermittelt;
   bedingter Download, Profilrechte und Virenscan bleiben verpflichtend.

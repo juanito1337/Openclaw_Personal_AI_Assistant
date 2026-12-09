@@ -4,7 +4,7 @@
   "plugin_id": "personal-assistant-tools",
   "plugin_path": "/opt/openclaw-plugins/personal-assistant-tools",
   "product_version": "3.4.0-r29.0.6",
-  "catalog_sha256": "f8a865512eedd797e82d429aa3c9d80597b95331974c2a0c68656adefc112994",
+  "catalog_sha256": "9a477143398d1d44978a2ccf52773604b9b9e25569ec27abee9a876ace8370f8",
   "catalog_tool_count": 176,
   "supported_operation_count": 175,
   "excluded_operation_count": 1,
@@ -8665,11 +8665,15 @@
         "native_dialog_required": true
       },
       "availability": "invoices",
-      "command": "./scripts/assistant.sh invoices correct --hash <SHA256> --date <YYYY-MM-DD> --number \"<Nr>\" --supplier \"<Steller>\" --category \"<Kategorie>\" --gross \"<Betrag>\" --yes",
+      "command": "./scripts/assistant.sh invoices correct --hash <SHA256> --expected-record-sha256 <SHA256> --date <YYYY-MM-DD> --number \"<Nr>\" --supplier \"<Steller>\" --category \"<Kategorie>\" --gross \"<Betrag>\" --yes",
       "argument_schema": {
         "type": "object",
         "properties": {
           "hash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "expected_record_sha256": {
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           },
@@ -8701,6 +8705,7 @@
         "required": [
           "category",
           "date",
+          "expected_record_sha256",
           "gross",
           "hash",
           "number",
@@ -8712,6 +8717,11 @@
         {
           "placeholder": "SHA256",
           "parameter": "hash",
+          "required": true
+        },
+        {
+          "placeholder": "SHA256",
+          "parameter": "expected_record_sha256",
           "required": true
         },
         {
@@ -9963,6 +9973,10 @@
                 "type": "string",
                 "pattern": "^[0-9a-f]{64}$"
               },
+              "expected_record_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
               "date": {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
@@ -9989,7 +10003,7 @@
               }
             },
             "additionalProperties": false,
-            "description": "Argumente der gewaehlten Operation. Pflichtfelder nie weglassen. Signaturen: mail.invoice-archive: keine; assistant.invoices.export-nextcloud: year; assistant.invoices.backfill: year; assistant.invoices.reprocess-apply: expected_preview_sha256, hash; assistant.invoices.correct: category, date, gross, hash, number, supplier"
+            "description": "Argumente der gewaehlten Operation. Pflichtfelder nie weglassen. Signaturen: mail.invoice-archive: keine; assistant.invoices.export-nextcloud: year; assistant.invoices.backfill: year; assistant.invoices.reprocess-apply: expected_preview_sha256, hash; assistant.invoices.correct: category, date, expected_record_sha256, gross, hash, number, supplier"
           }
         },
         "required": [

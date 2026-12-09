@@ -656,6 +656,8 @@ def updated_connection(snap, replacement):
     old = snap.connection
     if not old or account_namespace(old) != account_namespace(replacement):
         return replacement
+    if "invoice_archive" in old:
+        replacement["invoice_archive"] = old["invoice_archive"]
     if snap.mode == "legacy" and snap.managed:
         origin = old.get("legacy_access_origin")
         return {**replacement, "legacy_access_origin": origin if origin is not None else _legacy_origin(snap)}

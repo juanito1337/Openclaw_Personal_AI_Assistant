@@ -291,7 +291,15 @@ def test_invoice_activation_during_scan_blocks_local_metadata_apply(tmp_path, mo
             sync_register=lambda *a: pytest.fail("New policy disabled the invoice register"),
         )
         assert not result["ok"] and not result["local_applied"]
-        assert fixture._invoice()["extraction_status"] == "review"
+        # Current managed scope cannot expose the unbound legacy row. Verify
+        # unchanged persisted metadata directly rather than adopting it implicitly.
+        import sqlite3
+
+        with sqlite3.connect(fixture.database) as connection:
+            assert connection.execute(
+                "SELECT extraction_status, archive_id FROM invoices WHERE attachment_hash=?",
+                (fixture.digest,),
+            ).fetchone() == ("review", "")
         assert not fixture._audit()
     finally:
         fixture.tearDown()

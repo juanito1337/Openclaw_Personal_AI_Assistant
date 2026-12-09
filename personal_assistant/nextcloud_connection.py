@@ -862,6 +862,9 @@ def apply_tool_connection(settings: Any, connection: dict[str, Any] | access.Acc
         allow_write_text=file_create,
         allow_move=False,
     )
+    from .invoice_archive import archive_status
+
+    archive = archive_status(snapshot)
     # Existing automated business workflows require a separately selected target
     # after account onboarding; don't send mail-derived data into a new account.
     replacements["deck_orders"] = replace(settings.nextcloud.deck_orders, enabled=False)
@@ -877,9 +880,17 @@ def apply_tool_connection(settings: Any, connection: dict[str, Any] | access.Acc
             settings.mail,
             invoices=replace(
                 settings.mail.invoices,
-                enabled=False,
-                disabled_reason="managed-account-archive-selection-required",
+                enabled=archive["state"] == "ready",
+                resource_id=archive["resource_id"] or settings.mail.invoices.resource_id,
+                folder=archive["folder"] or settings.mail.invoices.folder,
+                disabled_reason="" if archive["state"] == "ready" else archive["code"],
             ),
             calendar_mail=replace(settings.mail.calendar_mail, enabled=False),
         ),
     )
+
+
+def current_archive_identity() -> str:
+    from .invoice_archive import archive_identity
+
+    return archive_identity(load_access_snapshot())

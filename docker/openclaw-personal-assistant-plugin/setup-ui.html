@@ -49,6 +49,25 @@
 </section>
 <section id="login-diagnostics" aria-labelledby="diagnostics-heading"><h2 id="diagnostics-heading" tabindex="-1">Anmeldung und Zugriff</h2><div id="diagnostics" aria-live="polite"><p class="muted">Noch nicht geprüft. Melde zuerst das Nextcloud-Konto an.</p></div></section>
 <section id="preview-section" aria-labelledby="preview-heading" hidden><h2 id="preview-heading" tabindex="-1">Erkannte Ressourcen</h2><div id="apply-panel" hidden><label class="choice"><input id="confirm-access" type="checkbox" autocomplete="off"> Ich bestätige die Verbindung mit dem angezeigten Konto. Der Zugriff für den Agenten wird separat festgelegt und steht für neue Konten auf Aus.</label><button id="apply" disabled>Verbindung bestätigen</button></div><div id="preview"></div></section>
+<section id="invoices-section" hidden aria-labelledby="invoices-heading">
+<h2 id="invoices-heading" tabindex="-1">Rechnungen</h2>
+<div id="invoice-status" role="status"></div>
+<p>Wähle im Ordnerbrowser den Basisordner für die Rechnungssortierung. Darunter entstehen Jahres- und Monatsordner, der Prüfungsordner und die Jahresregister. Bestehende Belege werden bei einem Wechsel nicht verschoben.</p>
+<p id="invoice-selection">Noch kein Ordner ausgewählt.</p>
+<button id="invoice-browse" class="secondary" type="button">Nextcloud-Ordner auswählen</button>
+<label class="choice"><input id="invoice-enabled" type="checkbox"> Automatische Rechnungsverarbeitung aktivieren</label>
+<button id="invoice-save" type="button" disabled>Rechnungsablage speichern</button>
+<p class="muted">Die Auswahl erteilt keine zusätzlichen Dateirechte. Lesen, Dateien erstellen und Unterordner anlegen müssen für das Ziel freigegeben sein.</p>
+<h3>Bestand und Altbelege</h3>
+<button id="invoice-check" type="button" class="secondary">Nextcloud-Bestand prüfen</button>
+<div id="invoice-comparison" aria-live="polite">Noch kein aktueller Bestandsabgleich.</div>
+<button id="invoice-adopt" type="button" disabled>Geprüfte Altbelege diesem Archiv zuordnen</button>
+<p class="muted">Die Zuordnung übernimmt nur übereinstimmende lokale Metadaten und Registereinträge. Sie verändert keine PDF und keine Rechnungswerte. Fehlende Dateien bleiben als Abweichung sichtbar.</p>
+<h3>Prüffälle</h3>
+<button id="invoice-review-load" type="button" class="secondary">Prüffälle anzeigen</button>
+<div id="invoice-review" aria-live="polite">Noch keine Prüffälle geladen.</div>
+<h3>Verarbeitung</h3><div id="invoice-process" aria-live="polite">Noch keine aktuelle Prozessbeobachtung vorhanden.</div>
+</section>
 <section id="folders-section" hidden aria-labelledby="folders-heading"><h2 id="folders-heading" tabindex="-1">Ordner durchsuchen</h2><p>Ordner werden bei Bedarf geladen. Inhalte werden hier nicht heruntergeladen.</p><form id="folder-form"><label for="folder-path">Pfad im Nextcloud-Konto</label><input id="folder-path" value="" placeholder="/" maxlength="2048"><button type="submit">Ordner anzeigen</button></form><div id="folders"></div></section>
 <section id="talk-section" hidden aria-labelledby="talk-heading"><h2 id="talk-heading" tabindex="-1">Nextcloud Talk</h2><p>Wähle die Räume, in denen der Assistent antworten darf, und die erlaubten Benutzer. Änderungen über Talk behalten ihre Freigaben.</p><div id="talk-status" aria-live="polite"></div><div id="talk-rooms"></div><button id="participants" class="secondary">Teilnehmer der ausgewählten Räume laden</button><div id="talk-users"></div><label class="choice"><input id="talk-enabled" type="checkbox"> Talk für diese Auswahl aktivieren</label><button id="save-talk">Talk-Einstellung speichern</button></section>
 </fieldset><noscript>Bitte JavaScript aktivieren, um die OpenClaw-Einrichtung zu verwenden.</noscript>

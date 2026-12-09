@@ -18,6 +18,11 @@ export const SETUP_OPERATIONS = Object.freeze({
   "connection.apply": { flow_id: "id", preview_digest: "digest", expected_revision: "revision", confirm_account_access: "true" },
   "connection.refresh": { expected_revision: "revision" },
   "folders.list": { path: "path" },
+  "invoices.check": {},
+  "invoices.review": {},
+  "invoices.correct": { attachment_hash: "digest", expected_record_sha256: "digest", date: "formText", number: "formText", supplier: "formText", category: "formText", gross: "formText", net: "formText", tax: "formText", currency: "formText", due_date: "formText" },
+  "invoices.adopt": { expected_preview_sha256: "digest" },
+  "invoices.configure": { account_id: "account", expected_revision: "revision", folder: "path", file_id: "fileId", enabled: "boolean" },
   "access.preview": { account_id: "account", expected_revision: "id", expected_policy_revision: "policyRevision", edits: "edits", confirm_root: "boolean" },
   "access.apply": { preview_id: "id", preview_digest: "digest", expected_revision: "id", expected_policy_revision: "policyRevision", confirm: "true" },
   "talk.participants": { room_token: "room" },
@@ -36,6 +41,8 @@ function plain(value) {
 const textValue = (value, maximum, empty = false) => typeof value === "string"
   && value.length <= maximum && (empty || value.length > 0) && !/[\x00-\x1f\x7f]/.test(value);
 const checks = {
+  formText: value => textValue(value, 512, true),
+  fileId: value => typeof value === "string" && /^[1-9][0-9]{0,31}$/.test(value),
   account: value => typeof value === "string" && /^nextcloud-account-[a-f0-9]{16}$/.test(value),
   offset: value => Number.isSafeInteger(value) && value > 0 && value < 5120,
   policyRevision: value => value === "" || checks.id(value),
@@ -174,7 +181,7 @@ export function setupBackendRequest(payload, options = {}) {
 
 const escapeHtml = value => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-const RUNTIME_OPERATIONS = new Set(["status", "access.apply", "connection.apply", "connection.refresh", "talk.configure"]);
+const RUNTIME_OPERATIONS = new Set(["status", "access.apply", "connection.apply", "connection.refresh", "talk.configure", "invoices.configure"]);
 const RUNTIME_STATES = new Set(["active", "degraded", "disabled", "not-observed", "pending", "stale", "failed", "invalid"]);
 const WORKER_CODES = new Set([
   "talk-disabled", "talk-configured", "talk-paired-no-history-replay", "talk-poll-ok", "talk-poll-failed",
@@ -287,17 +294,119 @@ async function readRuntime(connection, execute) {
   }
 }
 
+const INVOICE_STAGES = ["incoming", "antivirus", "extraction", "validation", "pdf", "register"];
+const INVOICE_STATES = new Set(["unknown", "running", "success", "review", "failed", "skipped"]);
+async function readInvoiceRuntime(connection, execute) {
+  const unknown = { state: "unknown", source: "invoice-process-observation", observed_at: null, stages: {} };
+  if (!connection.invoice_archive?.configured) return unknown;
+  let deadline;
+  try {
+    const result = await Promise.race([
+      execute({ executable: "/opt/openclaw-agent/scripts/assistant.sh", argv: ["invoices", "status"], stdin: null },
+        { tool_timeout_seconds: 5, max_capture_bytes: 64 * 1024, max_error_bytes: 1024 }),
+      new Promise((_resolve, reject) => { deadline = setTimeout(() => reject(new Error()), 2000); }),
+    ]);
+    if (![0, 1].includes(result.returncode) || result.stdout_truncated || typeof result.stdout !== "string" || Buffer.byteLength(result.stdout) > 64 * 1024) return unknown;
+    const report = JSON.parse(result.stdout), value = report.process, archive = connection.invoice_archive;
+    if (!plain(value) || value.schema_version !== 1 || value.source !== unknown.source || value.resource_id !== archive.resource_id
+        || value.folder !== archive.folder || value.archive_id !== archive.archive_id || !INVOICE_STATES.has(value.state) && value.state !== "stale"
+        || !Number.isFinite(value.observed_at) || value.observed_at <= 0 || !plain(value.stages)) return unknown;
+    const age = Date.now() / 1000 - value.observed_at;
+    if (age < 0) return unknown;
+    const stages = {};
+    for (const stage of INVOICE_STAGES) {
+      const entry = value.stages[stage];
+      if (!plain(entry) || !INVOICE_STATES.has(entry.state)) return unknown;
+      stages[stage] = { state: entry.state, last_success_at: Number.isFinite(entry.last_success_at) ? entry.last_success_at : null, observed_at: Number.isFinite(entry.observed_at) ? entry.observed_at : null,
+        code: typeof entry.code === "string" && /^[a-z0-9-]{0,128}$/.test(entry.code) ? entry.code : "" };
+    }
+    return { ...unknown, state: age > 86400 ? "stale" : value.state, observed_at: value.observed_at,
+      max_age_seconds: 86400, age_seconds: age, stages };
+  } catch { return unknown; }
+  finally { clearTimeout(deadline); }
+}
+
+async function checkInvoiceArchive(connection, request, execute) {
+  const unknown = { complete: false, state: "unknown", code: "archive-check-unavailable" };
+  if (!connection.invoice_archive?.configured) return unknown;
+  let deadline;
+  try {
+    const argv = request.operation === "invoices.adopt"
+      ? ["invoices", "adopt-legacy", "--expected-preview-sha256", request.parameters.expected_preview_sha256, "--yes"]
+      : ["invoices", "reconcile"];
+    const result = await Promise.race([
+      execute({ executable: "/opt/openclaw-agent/scripts/assistant.sh", argv, stdin: null },
+        { tool_timeout_seconds: 35, max_capture_bytes: 64 * 1024, max_error_bytes: 1024 }),
+      new Promise((_resolve, reject) => { deadline = setTimeout(() => reject(new Error()), 40000); }),
+    ]);
+    if (![0, 1].includes(result.returncode) || result.stdout_truncated || typeof result.stdout !== "string" || Buffer.byteLength(result.stdout) > 64 * 1024) return unknown;
+    const value = JSON.parse(result.stdout);
+    if (value.schema_version !== 1 || value.folder !== connection.invoice_archive.folder || value.archive_id !== connection.invoice_archive.archive_id || !checks.digest(value.digest)) return unknown;
+    const projected = { complete: value.complete === true, digest: value.digest, observed_at: Date.now()/1000,
+      state: value.complete === true ? "checked" : "incomplete", folder: value.folder, pdf_contents_verified: false };
+    for (const key of ["remote_pdf_count", "register_row_count", "selected_record_count", "legacy_record_count", "eligible_legacy_count", "metadata_conflict_count", "duplicate_register_hash_count", "size_mismatch_count", "missing_pdf_count", "untracked_pdf_count"]) {
+      if (!Number.isSafeInteger(value[key]) || value[key] < 0) return unknown;
+      projected[key] = value[key];
+    }
+    if (request.operation === "invoices.adopt" && Number.isSafeInteger(value.adoption?.associated)) projected.associated = value.adoption.associated;
+    return projected;
+  } catch { return unknown; }
+  finally { clearTimeout(deadline); }
+}
+
+async function invoiceReview(connection, request, execute) {
+  const unknown = { state: "unknown", records: [], complete: false };
+  if (!connection.invoice_archive?.configured) return unknown;
+  const correcting = request.operation === "invoices.correct";
+  const p = request.parameters;
+  const argv = correcting ? ["invoices", "correct", `--hash=${p.attachment_hash}`, `--expected-record-sha256=${p.expected_record_sha256}`,
+    `--date=${p.date}`, `--number=${p.number}`, `--supplier=${p.supplier}`, `--category=${p.category}`, `--gross=${p.gross}`,
+    `--net=${p.net}`, `--tax=${p.tax}`, `--currency=${p.currency}`, `--due-date=${p.due_date}`, "--yes"]
+    : ["invoices", "review", "--limit", "100"];
+  let deadline;
+  try {
+    const result = await Promise.race([
+      execute({ executable: "/opt/openclaw-agent/scripts/assistant.sh", argv, stdin: null },
+        { tool_timeout_seconds: 35, max_capture_bytes: 1024 * 1024, max_error_bytes: 1024 }),
+      new Promise((_resolve, reject) => { deadline = setTimeout(() => reject(new Error()), 40000); }),
+    ]);
+    if (result.returncode !== 0 || result.stdout_truncated || typeof result.stdout !== "string" || Buffer.byteLength(result.stdout) > 1024 * 1024) return unknown;
+    const value = JSON.parse(result.stdout);
+    if (correcting) return value.ok === true ? { state: "corrected", records: [], complete: false } : unknown;
+    if (value.archive_identity !== connection.invoice_archive.archive_id || !Array.isArray(value.records) || value.records.length > 100) return unknown;
+    const records = [];
+    for (const row of value.records) {
+      if (!plain(row) || !checks.digest(row.attachment_hash) || !checks.digest(row.record_sha256)) return unknown;
+      const item = { attachment_hash: row.attachment_hash, record_sha256: row.record_sha256, evidence: {} };
+      for (const key of ["invoice_date", "invoice_number", "supplier", "category", "currency", "due_date", "nextcloud_path", "extraction_status"]) item[key] = typeof row[key] === "string" ? row[key].slice(0, 2048) : "";
+      for (const key of ["gross_amount_cents", "net_amount_cents", "tax_amount_cents"]) item[key] = Number.isSafeInteger(row[key]) ? row[key] : null;
+      for (const key of ["invoice_date", "invoice_number", "supplier", "gross_amount"]) item.evidence[key] = typeof row.evidence?.[key] === "string" ? row.evidence[key].slice(0, 512) : "";
+      records.push(item);
+    }
+    return { state: "loaded", complete: value.complete === true, records };
+  } catch { return unknown; }
+  finally { clearTimeout(deadline); }
+}
+
 export function registerSetupUi(api, options = {}) {
   const backend = options.backend ?? setupBackendRequest;
   const runtimeExecute = options.runtimeExecute ?? spawnJson;
+  const invoiceRuntimeExecute = options.invoiceRuntimeExecute ?? spawnJson;
   api.registerGatewayMethod(SETUP_RPC, async ({ params, client, respond }) => {
     try {
       const actor = operatorActor(client);
       const request = validateSetupRequest(params);
       const proof = validateSetupProof(params.proof, request, actor);
       const result = await backend({ ...request, actor, proof });
-      if (RUNTIME_OPERATIONS.has(request.operation) && result.connected === true) {
-        respond(true, { ...result, talk_runtime: await readRuntime(result, runtimeExecute) });
+      if (["invoices.review", "invoices.correct"].includes(request.operation) && result.connected === true) {
+        respond(true, { ...result, invoice_review: await invoiceReview(result, request, invoiceRuntimeExecute) });
+      } else if (["invoices.check", "invoices.adopt"].includes(request.operation) && result.connected === true) {
+        respond(true, { ...result, invoice_comparison: await checkInvoiceArchive(result, request, invoiceRuntimeExecute) });
+      } else if (RUNTIME_OPERATIONS.has(request.operation) && result.connected === true) {
+        const [talk_runtime, invoice_runtime] = await Promise.all([
+          readRuntime(result, runtimeExecute), readInvoiceRuntime(result, invoiceRuntimeExecute),
+        ]);
+        respond(true, { ...result, talk_runtime, invoice_runtime });
       } else respond(true, result);
     } catch (error) {
       // Transport/system errors never expose socket paths or stack traces.

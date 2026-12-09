@@ -42,6 +42,14 @@ def add_commands(sub: Any) -> None:
         "audit",
         help="Rechnungsbestand und Pruefbacklog ausschliesslich aggregiert auswerten",
     )
+    invoices_sub.add_parser(
+        "reconcile", help="Nextcloud-Bestand und lokale Archivzuordnung lesend abgleichen"
+    )
+    adopt = invoices_sub.add_parser(
+        "adopt-legacy", help="Geprueften Altbestand lokal dem ausgewaehlten Archiv zuordnen"
+    )
+    adopt.add_argument("--expected-preview-sha256", required=True)
+    adopt.add_argument("--yes", action="store_true", required=True)
     invoices_list = invoices_sub.add_parser("list", help="Rechnungsmetadaten anzeigen")
     invoices_list.add_argument("--year", type=int, default=0)
     invoices_list.add_argument(
@@ -130,6 +138,7 @@ def add_commands(sub: Any) -> None:
     invoices_correct.add_argument("--tax", default="")
     invoices_correct.add_argument("--currency", default="EUR")
     invoices_correct.add_argument("--due-date", default="")
+    invoices_correct.add_argument("--expected-record-sha256", default="")
     invoices_correct.add_argument("--yes", action="store_true")
 
     security = sub.add_parser("security", help="Sicherheitswerkzeuge des Personal Assistants")

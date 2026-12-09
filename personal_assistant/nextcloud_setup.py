@@ -27,6 +27,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from typing import Any
 
+from .invoice_archive import archive_status
 from .nextcloud_access import account_failure_observation, path_segments
 from .nextcloud_connection import (
     ConnectionError,
@@ -302,6 +303,7 @@ class NextcloudSetupService:
         result["credentials_stored"] = connection is not None
         failure = self.account_failure(snapshot) if connection else None
         if snapshot.managed or connection:
+            result["invoice_archive"] = archive_status(snapshot)
             result["access"] = status_view(snapshot, self.access, failure)
         if connection:
             result["preview"] = safe_preview(connection["discovery_snapshot"])
@@ -491,6 +493,42 @@ class NextcloudSetupService:
             self._prune()
             if operation == "status":
                 return self.status(parameters)
+            if operation in {"invoices.check", "invoices.review"}:
+                if parameters:
+                    raise OnboardingError("invalid-parameters")
+                return self.status()
+            if operation == "invoices.adopt":
+                if set(parameters) != {"expected_preview_sha256"} or not re.fullmatch(
+                    r"[a-f0-9]{64}", str(parameters.get("expected_preview_sha256", ""))
+                ):
+                    raise OnboardingError("invalid-parameters")
+                return self.status()
+            if operation == "invoices.correct":
+                fields = {
+                    "attachment_hash",
+                    "expected_record_sha256",
+                    "date",
+                    "number",
+                    "supplier",
+                    "category",
+                    "gross",
+                    "net",
+                    "tax",
+                    "currency",
+                    "due_date",
+                }
+                if set(parameters) != fields or not all(
+                    isinstance(value, str) and len(value) <= 512 for value in parameters.values()
+                ):
+                    raise OnboardingError("invalid-parameters")
+                if not all(
+                    re.fullmatch(r"[a-f0-9]{64}", parameters[key])
+                    for key in ("attachment_hash", "expected_record_sha256")
+                ):
+                    raise OnboardingError("invalid-parameters")
+                return self.status()
+            if operation == "invoices.configure":
+                return self._configure_invoices(parameters)
             if operation == "access.preview":
                 snapshot = self.store.snapshot()
                 view = self.access.preview(actor, parameters, snapshot)
@@ -694,6 +732,33 @@ class NextcloudSetupService:
         except (KeyError, TypeError, ValueError, AttributeError):
             raise OnboardingError("invalid-talk-participants") from None
         return {"room_token": room_token, "participants": users}
+
+    def _configure_invoices(self, parameters):
+        from dataclasses import replace
+
+        expected = {"account_id", "expected_revision", "folder", "file_id", "enabled"}
+        if set(parameters) != expected or type(parameters.get("enabled")) is not bool:
+            raise OnboardingError("invalid-parameters")
+        snapshot = self.store.snapshot()
+        current = snapshot.connection
+        if current is None:
+            raise OnboardingError("not-connected")
+        revision = self._revision(parameters, current)
+        if parameters["account_id"] != account_namespace(current):
+            raise OnboardingError("archive-account-mismatch")
+        selection = {key: parameters[key] for key in ("account_id", "folder", "file_id", "enabled")}
+        selection["resource_id"] = account_namespace(current) + "-files"
+        updated = {**current, "invoice_archive": selection}
+        status = archive_status(replace(snapshot, connection=updated))
+        # Pausing the existing selection must remain possible after rights loss.
+        pausing = not parameters["enabled"] and all(
+            current.get("invoice_archive", {}).get(key) == selection[key]
+            for key in ("account_id", "folder", "file_id", "resource_id")
+        )
+        if status["state"] not in {"ready", "paused"} and not pausing:
+            raise OnboardingError(status["code"])
+        self.store.save(updated, expected_revision=revision)
+        return self.status()
 
     def _configure_talk(self, parameters: dict[str, Any]) -> dict[str, Any]:
         current = self._connection()

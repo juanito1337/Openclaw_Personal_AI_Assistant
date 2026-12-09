@@ -146,6 +146,47 @@ class InvoiceEffectContractM101Tests(unittest.TestCase):
             if definition.mode in {"read", "local-write"}:
                 self.assertFalse(definition.writes_external_data, definition.id)
 
+    def test_managed_backfill_requires_reviewed_correction(self) -> None:
+        args = build_parser().parse_args(["invoices", "backfill", "--year", "2026", "--yes"])
+        with patch("mail_agent.cli._require_invoice_archive", return_value=SimpleNamespace(mode="active")):
+            before = self._invoice_row()
+            with self.assertRaisesRegex(PermissionError, "managed-backfill"):
+                _handle_invoices(args, self.config)
+            self.assertEqual(self._invoice_row(), before)
+
+    def test_invalid_optional_correction_amount_is_rejected(self) -> None:
+        for field in ("net", "tax"):
+            args = build_parser().parse_args(
+                [
+                    "invoices",
+                    "correct",
+                    "--hash",
+                    "a" * 64,
+                    "--date",
+                    "2026-01-03",
+                    "--number",
+                    "FIX",
+                    "--supplier",
+                    "Fixture",
+                    "--category",
+                    "Test",
+                    "--gross",
+                    "119,00",
+                    "--" + field,
+                    "19,oo",
+                    "--yes",
+                ]
+            )
+            with (
+                patch("mail_agent.cli._require_invoice_archive", return_value=SimpleNamespace(mode="legacy")),
+                patch("mail_agent.cli._sync_invoice_register") as sync,
+            ):
+                before = self._invoice_row()
+                with self.assertRaisesRegex(ValueError, "--" + field):
+                    _handle_invoices(args, self.config)
+                self.assertEqual(self._invoice_row(), before)
+                sync.assert_not_called()
+
     def test_old_unapproved_forms_leave_sqlite_and_register_untouched(self) -> None:
         arguments = (
             argparse.Namespace(
@@ -156,9 +197,7 @@ class InvoiceEffectContractM101Tests(unittest.TestCase):
                 dry_run=False,
                 yes=False,
             ),
-            argparse.Namespace(
-                invoices_command="backfill", year=2026, limit=10, dry_run=False, yes=False
-            ),
+            argparse.Namespace(invoices_command="backfill", year=2026, limit=10, dry_run=False, yes=False),
             argparse.Namespace(
                 invoices_command="correct",
                 attachment_hash="a" * 64,

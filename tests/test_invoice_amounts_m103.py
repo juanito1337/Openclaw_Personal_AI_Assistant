@@ -288,3 +288,20 @@ Invoice Total: 119.00 EUR"""
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_final_confirmation_rechecks_fused_amount_arithmetic():
+    from mail_agent.invoice_extract import FieldValue, _finalize_metadata
+
+    metadata = extract(
+        "Rechnung\nRechnungsdatum: 15.08.2026\nRechnungsnummer: TEST-123\n"
+        "Rechnungssteller: Fixture GmbH\nNettobetrag: 100,00 EUR\n"
+        "USt: 19,00 EUR\nGesamtbetrag: 119,00 EUR"
+    )
+    metadata.gross_amount = FieldValue("100.00", 0.99, "synthetic fusion")
+    metadata.net_amount = FieldValue("100.00", 0.99, "synthetic fusion")
+    metadata.tax_amount = FieldValue("19.00", 0.99, "synthetic fusion")
+    metadata.review_reasons = []
+    finalized = _finalize_metadata(metadata)
+    assert finalized.status == "review"
+    assert "amount:arithmetic-mismatch" in finalized.review_reasons

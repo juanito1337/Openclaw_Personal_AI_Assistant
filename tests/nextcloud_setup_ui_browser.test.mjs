@@ -1205,3 +1205,55 @@ test("expiry of retained book evidence leaves freshly verified independent domai
     assert.deepEqual(operations.map(item => item.operation), ["status"]);
   });
 });
+
+test('invoice setup displays saved folder separately from unobserved processing', async () => {
+  const current = overviewCurrent();
+  current.invoice_archive = { state: 'paused', enabled: false, configured: true, folder: 'Belege/Privat', file_id: '123', account_id: current.account_id, resource_id: current.account_id + '-files', code: 'archive-paused' };
+  await withUi({ current }, async ({ $ }) => {
+    assert.equal($('invoices-section').hidden, false);
+    assert.match($('invoice-status').textContent, /Pausiert/);
+    assert.match($('invoice-status').textContent, /Belege\/Privat/);
+    assert.match($('invoice-process').textContent, /Noch keine.*Prozess/);
+    assert.equal($('invoice-enabled').checked, false);
+  });
+});
+
+test('invoice folder picker saves exact inspected identity and explicit enabled choice', async () => {
+  const current = overviewCurrent();
+  const reply = { ...folderReply(current, folderOverview(current)), checked_at: overviewTime, diagnostics_freshness: fresh(),
+    selected_folder: { path: 'Projekte', file_id: accessFolder.file_id, can_read: true, can_create_file: true, can_mkdir: true, read_check: { status: 'ok' } } };
+  await withUi({ current, respond: (operation, parameters) => {
+    if (operation === 'folders.list') return reply;
+    if (operation === 'invoices.configure') return { ...current, invoice_archive: { configured: true, enabled: parameters.enabled, state:'ready', folder:parameters.folder, file_id:parameters.file_id } };
+  } }, async ({ $, operations }) => {
+    await $('invoice-browse').trigger('click');
+    const select = $('folders').children.find(child => child.tag === 'button' && child.textContent.includes('für Rechnungen'));
+    assert.ok(select);
+    await select.trigger('click');
+    assert.match($('invoice-selection').textContent, /Projekte.*noch nicht gespeichert/);
+    $('invoice-enabled').checked = true;
+    await $('invoice-save').trigger('click');
+    const saved = operations.find(item => item.operation === 'invoices.configure');
+    assert.deepEqual(saved.parameters, { account_id:current.account_id, expected_revision:current.revision, folder:'Projekte', file_id:accessFolder.file_id, enabled:true });
+  });
+});
+
+test('invoice correction requires preview and confirmation, edits invalidate approval', async () => {
+  const current = accessCurrent();
+  current.invoice_review = {state:'loaded',complete:true,records:[{attachment_hash:'a'.repeat(64),record_sha256:'b'.repeat(64),
+    supplier:'Fixture',invoice_date:'2026-01-02',invoice_number:'FIX-1',category:'Test',currency:'EUR',gross_amount_cents:11900,
+    net_amount_cents:10000,tax_amount_cents:1900,evidence:{supplier:'Fixture evidence'}}]};
+  await withUi({current}, async ({$}) => {
+    const section = $('invoice-review').children.find(child => child.tag === 'details');
+    const form = section.children.find(child => child.tag === 'form');
+    const inspect = form.children.find(child => child.tag === 'button' && child.type === 'button');
+    const save = form.children.find(child => child.tag === 'button' && child.type === 'submit');
+    const labels = form.children.filter(child => child.tag === 'label');
+    const checkbox = labels.flatMap(child => child.children).find(child => child.type === 'checkbox');
+    assert.equal(save.disabled,true);
+    await inspect.trigger('click'); checkbox.checked=true; await checkbox.trigger('change');
+    assert.equal(save.disabled,false);
+    const input=labels[0].children[0]; input.value='2026-02-02'; await input.trigger('input');
+    assert.equal(save.disabled,true); assert.equal(checkbox.checked,false);
+  });
+});

@@ -21,7 +21,7 @@ from .utils import (
     subject_patterns,
 )
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 FINAL_STATUSES = {
@@ -40,6 +40,9 @@ FINAL_STATUSES = {
 class Storage:
     def __init__(self, path: Path, *, read_only: bool = False) -> None:
         self.path = path
+        from personal_assistant.nextcloud_connection import current_archive_identity
+
+        self.invoice_archive_id = current_archive_identity()
         self._pattern_gate_cache: tuple[tuple[int, int], dict[str, Any]] | None = None
         if read_only:
             # Never mark this database immutable: the mail owner may start a
@@ -244,6 +247,16 @@ class Storage:
             );
             CREATE INDEX IF NOT EXISTS idx_invoices_stable_key ON invoices(stable_key);
 
+            CREATE TABLE IF NOT EXISTS invoice_manual_corrections (
+                operation_id TEXT PRIMARY KEY,
+                invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+                archive_id TEXT NOT NULL,
+                old_digest TEXT NOT NULL,
+                proposed_json TEXT NOT NULL,
+                status TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS invoice_reprocess_audit (
                 operation_id TEXT PRIMARY KEY,
                 invoice_id INTEGER NOT NULL,
@@ -444,7 +457,8 @@ class Storage:
             if column not in invoice_columns:
                 self.connection.execute(f"ALTER TABLE invoices ADD COLUMN {column} {declaration}")
         self.connection.execute(
-            "CREATE INDEX IF NOT EXISTS idx_invoices_register_year ON invoices(register_year, extraction_status)"
+            "CREATE INDEX IF NOT EXISTS idx_invoices_register_year "
+                "ON invoices(register_year, extraction_status)"
         )
         self.connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_feedback_subject_pattern ON feedback(subject_pattern)"
@@ -453,8 +467,44 @@ class Storage:
             "CREATE INDEX IF NOT EXISTS idx_feedback_pattern_version "
             "ON feedback(pattern_version, subject_pattern)"
         )
+        self.connection.commit()
+        if current_version < 6:
+            self._migrate_invoice_archive_identity()
         self.connection.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         self.connection.commit()
+
+    def _migrate_invoice_archive_identity(self):
+        """Preserve row IDs/audit references while replacing global PDF uniqueness."""
+        self.connection.execute("PRAGMA foreign_keys=OFF")
+        try:
+            self.connection.execute("BEGIN IMMEDIATE")
+            columns = [row[1] for row in self.connection.execute("PRAGMA table_info(invoices)")]
+            if "archive_id" not in columns:
+                self.connection.execute("ALTER TABLE invoices ADD COLUMN archive_id TEXT NOT NULL DEFAULT ''")
+            sql = self.connection.execute("SELECT sql FROM sqlite_master WHERE name='invoices'").fetchone()[0]
+            if "attachment_hash TEXT NOT NULL UNIQUE" in sql:
+                sql = sql.replace("CREATE TABLE invoices", "CREATE TABLE invoices_archive_v6", 1)
+                sql = sql.replace("attachment_hash TEXT NOT NULL UNIQUE", "attachment_hash TEXT NOT NULL")
+                sql = sql.rsplit(")", 1)[0] + ", UNIQUE(archive_id, attachment_hash))"
+                self.connection.execute(sql)
+                self.connection.execute("INSERT INTO invoices_archive_v6 SELECT * FROM invoices")
+                self.connection.execute("DROP TABLE invoices")
+                self.connection.execute("ALTER TABLE invoices_archive_v6 RENAME TO invoices")
+            self.connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_invoices_stable_key ON invoices(stable_key)"
+            )
+            self.connection.execute(
+                "CREATE INDEX IF NOT EXISTS idx_invoices_register_year "
+                "ON invoices(register_year, extraction_status)"
+            )
+            if self.connection.execute("PRAGMA foreign_key_check").fetchone():
+                raise RuntimeError("invoice-archive-migration-integrity-failed")
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback()
+            raise
+        finally:
+            self.connection.execute("PRAGMA foreign_keys=ON")
 
     def get_message(self, stable_key: str) -> sqlite3.Row | None:
         return self.connection.execute(
@@ -902,7 +952,9 @@ class Storage:
             "original_reason": reason,
             "original_source": source,
             "original_rule_decision": rule_decision,
-            "original_classification_json": json.dumps(classification_data, ensure_ascii=False) if classification_data else "",
+            "original_classification_json": (
+                json.dumps(classification_data, ensure_ascii=False) if classification_data else ""
+            ),
             "original_captured_at": now_utc_iso(),
             "original_snapshot_valid": 1,
         }
@@ -1426,7 +1478,8 @@ class Storage:
 
     def get_invoice(self, attachment_hash: str) -> sqlite3.Row | None:
         return self.connection.execute(
-            "SELECT * FROM invoices WHERE attachment_hash = ?", (attachment_hash,)
+            "SELECT * FROM invoices WHERE attachment_hash = ? AND archive_id = ?",
+            (attachment_hash, self.invoice_archive_id),
         ).fetchone()
 
     def record_invoice(
@@ -1459,13 +1512,13 @@ class Storage:
         self.connection.execute(
             """
             INSERT INTO invoices (
-                stable_key, attachment_hash, original_filename, nextcloud_path,
+                archive_id, stable_key, attachment_hash, original_filename, nextcloud_path,
                 size_bytes, status, error, invoice_date, received_date, invoice_number,
                 supplier, category, gross_amount_cents, net_amount_cents, tax_amount_cents,
                 currency, due_date, extraction_status, extraction_confidence, extraction_method,
                 extraction_json, register_year, register_updated_at, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(attachment_hash) DO UPDATE SET
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(archive_id, attachment_hash) DO UPDATE SET
                 stable_key=excluded.stable_key,
                 original_filename=excluded.original_filename,
                 nextcloud_path=excluded.nextcloud_path,
@@ -1491,11 +1544,32 @@ class Storage:
                 updated_at=excluded.updated_at
             """,
             (
-                stable_key, attachment_hash, original_filename, nextcloud_path,
-                int(size_bytes), status, error[:4000], invoice_date, received_date, invoice_number,
-                supplier, category, gross_amount_cents, net_amount_cents, tax_amount_cents,
-                currency, due_date, extraction_status, float(extraction_confidence), extraction_method,
-                extraction_json[:20000], register_year, timestamp, timestamp, timestamp,
+                self.invoice_archive_id,
+                stable_key,
+                attachment_hash,
+                original_filename,
+                nextcloud_path,
+                int(size_bytes),
+                status,
+                error[:4000],
+                invoice_date,
+                received_date,
+                invoice_number,
+                supplier,
+                category,
+                gross_amount_cents,
+                net_amount_cents,
+                tax_amount_cents,
+                currency,
+                due_date,
+                extraction_status,
+                float(extraction_confidence),
+                extraction_method,
+                extraction_json[:20000],
+                register_year,
+                timestamp,
+                timestamp,
+                timestamp,
             ),
         )
         self.connection.commit()
@@ -1507,23 +1581,26 @@ class Storage:
             SELECT i.*, substr(COALESCE(m.received_at, ''), 1, 10) AS message_received_date
             FROM invoices i
             LEFT JOIN messages m ON m.stable_key = i.stable_key
-            WHERE i.register_year = ? AND i.status IN ('uploaded', 'duplicate')
+            WHERE i.register_year = ? AND i.archive_id = ? AND i.status IN ('uploaded', 'duplicate')
             ORDER BY COALESCE(i.invoice_date, i.received_date, i.created_at), i.id
             LIMIT ?
             """,
-            (int(year), max(1, int(limit))),
+            (int(year), self.invoice_archive_id, max(1, int(limit))),
         ).fetchall()
 
     def invoice_register_years(self) -> list[int]:
         rows = self.connection.execute(
-            "SELECT DISTINCT register_year FROM invoices WHERE register_year IS NOT NULL ORDER BY register_year"
+            "SELECT DISTINCT register_year FROM invoices "
+            "WHERE archive_id = ? AND register_year IS NOT NULL ORDER BY register_year",
+            (self.invoice_archive_id,),
         ).fetchall()
         return [int(row[0]) for row in rows]
 
     def count_invoice_register_rows(self, year: int) -> int:
         row = self.connection.execute(
-            "SELECT COUNT(*) FROM invoices WHERE register_year = ? AND status IN ('uploaded', 'duplicate')",
-            (int(year),),
+            "SELECT COUNT(*) FROM invoices WHERE register_year = ? AND archive_id = ? "
+            "AND status IN ('uploaded', 'duplicate')",
+            (int(year), self.invoice_archive_id),
         ).fetchone()
         return int(row[0] if row else 0)
 
@@ -1543,12 +1620,14 @@ class Storage:
         )
 
     def list_invoices(self, *, year: int | None = None, extraction_status: str = '', limit: int = 100) -> list[sqlite3.Row]:
-        clauses = ["1=1"]
-        values: list[object] = []
+        clauses = ["archive_id = ?"]
+        values: list[object] = [self.invoice_archive_id]
         if year is not None:
             clauses.append("register_year = ?")
             values.append(int(year))
-        if extraction_status:
+        if extraction_status == "review" and self.invoice_archive_id:
+            clauses.append("COALESCE(extraction_status, '') IN ('', 'review')")
+        elif extraction_status:
             clauses.append("extraction_status = ?")
             values.append(extraction_status)
         values.append(max(1, min(int(limit), 5000)))
@@ -1564,13 +1643,13 @@ class Storage:
                    m.sender_name, m.subject, m.received_at
             FROM invoices i
             LEFT JOIN messages m ON m.stable_key = i.stable_key
-            WHERE i.status IN ('uploaded', 'duplicate')
+            WHERE i.archive_id = ? AND i.status IN ('uploaded', 'duplicate')
               AND COALESCE(i.extraction_status, '') = ''
               AND COALESCE(i.nextcloud_path, '') != ''
             ORDER BY i.created_at, i.id
             LIMIT ?
             """,
-            (max(1, min(int(limit), 20000)),),
+            (self.invoice_archive_id, max(1, min(int(limit), 20000))),
         ).fetchall()
 
     def update_invoice_extraction(
@@ -1602,13 +1681,28 @@ class Storage:
                 gross_amount_cents=?, net_amount_cents=?, tax_amount_cents=?, currency=?, due_date=?,
                 extraction_status=?, extraction_confidence=?, extraction_method=?, extraction_json=?,
                 register_year=?, register_updated_at=?, updated_at=?
-            WHERE attachment_hash=?
+            WHERE attachment_hash=? AND archive_id=?
             """,
             (
-                invoice_date, received_date, invoice_number, supplier, category,
-                gross_amount_cents, net_amount_cents, tax_amount_cents, currency, due_date,
-                extraction_status, float(extraction_confidence), extraction_method,
-                extraction_json[:20000], register_year, timestamp, timestamp, attachment_hash,
+                invoice_date,
+                received_date,
+                invoice_number,
+                supplier,
+                category,
+                gross_amount_cents,
+                net_amount_cents,
+                tax_amount_cents,
+                currency,
+                due_date,
+                extraction_status,
+                float(extraction_confidence),
+                extraction_method,
+                extraction_json[:20000],
+                register_year,
+                timestamp,
+                timestamp,
+                attachment_hash,
+                self.invoice_archive_id,
             ),
         )
         self.connection.commit()
@@ -1639,10 +1733,24 @@ class Storage:
                 gross_amount_cents=?, net_amount_cents=?, tax_amount_cents=?, currency=?, due_date=?,
                 extraction_status='confirmed-manual', extraction_confidence=1.0,
                 extraction_method='manual-correction', register_year=?, register_updated_at=?, updated_at=?
-            WHERE attachment_hash=?
+            WHERE attachment_hash=? AND archive_id=?
             """,
-            (invoice_date, invoice_number, supplier, category, gross_amount_cents, net_amount_cents,
-             tax_amount_cents, currency, due_date, new_year, timestamp, timestamp, attachment_hash),
+            (
+                invoice_date,
+                invoice_number,
+                supplier,
+                category,
+                gross_amount_cents,
+                net_amount_cents,
+                tax_amount_cents,
+                currency,
+                due_date,
+                new_year,
+                timestamp,
+                timestamp,
+                attachment_hash,
+                self.invoice_archive_id,
+            ),
         )
         self.connection.commit()
         return old_year, new_year

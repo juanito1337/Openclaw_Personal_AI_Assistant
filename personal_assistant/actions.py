@@ -707,7 +707,9 @@ class ActionService:
             path = str(plan.payload["path"])
             managed_access = getattr(self.files, "managed_access", False) is True
             if managed_access and plan.payload.get("managed_invoice_register"):
-                raise PermissionError("operation-not-allowed")
+                from .invoice_archive import require_archive
+
+                require_archive(self.files.client.access_snapshot, resource_id=plan.resource_id, path=path)
             local_path = Path(str(plan.payload["local_path"])).expanduser().resolve()
             data = local_path.read_bytes()
             if managed_access and hashlib.sha256(data).hexdigest() != plan.payload.get("sha256"):
@@ -722,8 +724,20 @@ class ActionService:
                     data,
                     content_type=content_type,
                     expected_sha256=str(plan.payload.get("sha256") or ""),
+                    **(
+                        {"approved_previous_rows": plan.payload["approved_previous_rows"]}
+                        if plan.payload.get("approved_previous_rows")
+                        else {}
+                    ),
                 )
             else:
+                if managed_access and plan.payload.get("invoice_archive"):
+                    from .invoice_archive import require_archive
+
+                    require_archive(
+                        self.files.client.access_snapshot, resource_id=plan.resource_id, path=path
+                    )
+                    self.files.ensure_archive_parents(path)
                 self.files.upload_new(path, data, content_type)
             return path
         if plan.action_type == "files.mkdir":

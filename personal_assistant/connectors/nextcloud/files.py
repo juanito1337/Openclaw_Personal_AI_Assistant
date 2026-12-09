@@ -67,6 +67,15 @@ class NextcloudFiles:
     def _request(self, operation: str, method: str, path: str, **kwargs):
         if self.managed_access:
             kwargs["access"] = file_context(self.client.access_snapshot, path, operation)
+            if getattr(self, "invoice_archive_context", False):
+                from dataclasses import replace
+
+                kwargs["access"] = replace(
+                    kwargs["access"],
+                    object_uid="invoice-archive-read"
+                    if self.invoice_archive_context == "read"
+                    else "invoice-archive",
+                )
         return self.client.request(method, self.files_root() + self._quote(path), **kwargs)
 
     def files_root(self) -> str:
@@ -253,15 +262,17 @@ class NextcloudFiles:
         *,
         content_type: str,
         expected_sha256: str,
+        approved_previous_rows: dict | None = None,
     ) -> None:
         """Create or conditionally replace only the fixed yearly invoice CSV.
 
         This is the sole controlled overwrite path in the assistant. It uses an
         ETag precondition so concurrent edits are never silently lost.
         """
-        clean = self.clean_path(path)
+        clean = self._path(path)
         if self.managed_access:
-            raise PermissionError("operation-not-allowed")
+            self._replace_archive_register(clean, data, content_type, expected_sha256, approved_previous_rows)
+            return
         if not self._MANAGED_REGISTER.search(clean):
             raise ValueError("Verwaltetes Rechnungsregister besitzt keinen erlaubten Jahrespfad")
         if len(data) > 50_000_000:
@@ -300,6 +311,76 @@ class NextcloudFiles:
             raise NextcloudError(
                 f"Rechnungsregister-Upload fehlgeschlagen: HTTP {response.status} {response.reason}"
             )
+
+    def _replace_archive_register(self, path, data, content_type, digest, approved_previous_rows=None):
+        from dataclasses import replace
+
+        from ...invoice_archive import validate_register
+
+        snapshot = self.client.access_snapshot
+        validate_register(snapshot, path, data)
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError("archive-register-hash-mismatch")
+        parent = path.rpartition("/")[0]
+        self.ensure_archive_parents(path)
+        entries = self.list_folder(parent)
+        matches = [entry for entry in entries if entry.path == path]
+        if len(matches) > 1 or (matches and matches[0].is_collection):
+            raise PermissionError("archive-register-target-invalid")
+        headers = {"Content-Type": content_type, "Content-Length": str(len(data))}
+        if matches:
+            etag = matches[0].etag
+            if re.fullmatch(r'[^"\x00-\x20\x7f]+', etag) and not etag.startswith("W/"):
+                etag = '"' + etag + '"'
+            if not re.fullmatch(r'"[^"\x00-\x20\x7f]+"', etag):
+                raise PermissionError("archive-register-etag-required")
+            existing = self.download(path, expected_etag=etag, max_bytes=50_000_000)
+            validate_register(snapshot, path, existing)
+            import csv
+            import io
+
+            def rows(raw):
+                return {
+                    row["SHA256"]: row
+                    for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig")), delimiter=";")
+                }
+            old_rows, new_rows = rows(existing), rows(data)
+            approved = approved_previous_rows or {}
+            for key, row in old_rows.items():
+                if key not in new_rows and approved.get(key) != row:
+                    raise PermissionError("archive-reconciliation-required")
+                if key in new_rows and row != new_rows[key] and approved.get(key) != row:
+                    raise PermissionError("archive-register-value-conflict")
+            headers["If-Match"] = etag
+        else:
+            headers["If-None-Match"] = "*"
+        access = replace(file_context(snapshot, path, "create_file"), object_uid="invoice-register")
+        response = self.client.request(
+            "PUT",
+            self.files_root() + self._quote(path),
+            data=data,
+            headers=headers,
+            access=access,
+            expected={200, 201, 204, 412},
+        )
+        if response.status == 412:
+            raise NextcloudError("Rechnungsregister wurde parallel geaendert; Aktualisierung abgebrochen")
+        try:
+            if self.download(path, max_bytes=50_000_000) != data:
+                raise NextcloudError("archive-register-readback-mismatch")
+        except (PermissionError, RuntimeError) as exc:
+            raise NextcloudError(f"delivery-uncertain: {exc}") from exc
+
+    def ensure_archive_parents(self, path):
+        from ...invoice_archive import require_archive
+
+        archive = require_archive(self.client.access_snapshot, path=path)
+        self.invoice_archive_context = True
+        self.verified_entry(archive["folder"])
+        base = archive["folder"].split("/")
+        parent = path.split("/")[:-1]
+        for count in range(len(base) + 1, len(parent) + 1):
+            self.ensure_folder("/".join(parent[:count]))
 
     def move_new(self, source: str, destination: str) -> None:
         if self.managed_access:

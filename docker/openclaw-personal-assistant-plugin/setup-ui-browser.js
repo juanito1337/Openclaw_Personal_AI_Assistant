@@ -3,6 +3,7 @@ import { createSetupGateway } from "./setup-ui-auth.js";
 // All server names, resource metadata and errors are untrusted text, never HTML.
 const $ = id => document.getElementById(id);
 const state = { authenticated: false, busy: false, current: null, flow: null, ready: null, participantRooms: "" };
+let invoiceSelection = null, invoiceExpiryTimer;
 let gateway, talkExpiryTimer, diagnosticsExpiryTimer, folderExpiryTimer, showDiagnostics, showFolder;
 let talkReceivedAt = 0, overviewReceivedAt = 0, fileBrowseReceivedAt = 0, overviewExpiryTimer, overviewRefreshState;
 const access = { edits: new Map(), inspectedFolders: new Map(), rows: [], preview: null, blocked: false };
@@ -22,7 +23,7 @@ function disconnected() {
   $("auth-status").textContent = "Nicht verbunden – erneut mit OpenClaw verbinden";
   clearAccessDraft(); renderAccess();
   showDiagnostics?.(); showFolder?.();
-  renderOverview(); renderTalkRuntime();
+  renderOverview(); renderTalkRuntime(); renderInvoiceProcess();
 }
 async function run(action, { login = false } = {}) {
   if (state.busy) return;
@@ -933,6 +934,119 @@ $("access-apply").addEventListener("click", () => {
     } catch (error) { await loadAccessAfterFailure(error); }
   });
 });
+function renderInvoices() {
+  const current = state.current, archive = current?.invoice_archive;
+  $("invoices-section").hidden = !current?.connected;
+  const labels = { ready: "Konfiguriert – Prozesslauf noch separat prüfen", paused: "Pausiert", blocked: "Blockiert", unconfigured: "Noch nicht eingerichtet" };
+  $("invoice-status").textContent = `${labels[archive?.state] || "Unbekannt"}. Gespeicherter Ordner: ${archive?.folder || "keiner"}.${archive?.state === "blocked" ? " Ursache: " + archive.code : ""}`;
+  invoiceSelection = archive?.configured ? { folder: archive.folder, file_id: archive.file_id, account_id: current.account_id, revision: current.revision } : null;
+  $("invoice-selection").textContent = invoiceSelection ? `Auswahl: ${invoiceSelection.folder}` : "Noch kein Ordner ausgewählt.";
+  $("invoice-enabled").checked = archive?.enabled === true;
+  $("invoice-save").disabled = !invoiceSelection;
+  renderInvoiceComparison();
+  renderInvoiceReview();
+  renderInvoiceProcess();
+}
+$("invoice-review-load").addEventListener("click", () => run(async () => {
+  const requestedAt = performance.now();
+  renderStatus(await gateway.call("invoices.review", {}), requestedAt);
+  message("Prüffälle geladen. Werte nur anhand des Belegs korrigieren.");
+}));
+function renderInvoiceReview() {
+  const review = state.current?.invoice_review, target = $("invoice-review"); target.replaceChildren();
+  if (review?.state === "corrected") { target.textContent = "Korrektur und Jahresregister bestätigt. Prüffälle neu laden."; return; }
+  if (review?.state !== "loaded") { target.textContent = review ? "Ergebnis nicht bestätigt. Prüffälle neu laden; eine Änderung kann noch in Prüfung sein." : "Noch keine Prüffälle geladen."; return; }
+  target.append(node("p", `${review.records.length} Prüffälle geladen${review.complete ? "." : " – Liste begrenzt."}`));
+  const cents = value => Number.isSafeInteger(value) ? (value / 100).toFixed(2).replace(".", ",") : "";
+  for (const row of review.records) {
+    const section = node("details"), title = node("summary", `${row.supplier || "Unbekannter Rechnungssteller"} · ${row.invoice_date || "Datum offen"}`);
+    section.append(title, node("p", row.nextcloud_path));
+    for (const [field, evidence] of Object.entries(row.evidence || {})) if (evidence) section.append(node("p", `${field}: ${evidence}`, "muted"));
+    const form = node("form"), inputs = {};
+    const fields = [["date","Rechnungsdatum",row.invoice_date],["number","Rechnungsnummer",row.invoice_number],["supplier","Rechnungssteller",row.supplier],
+      ["category","Kategorie",row.category],["gross","Brutto",cents(row.gross_amount_cents)],["net","Netto",cents(row.net_amount_cents)],
+      ["tax","Steuerbetrag",cents(row.tax_amount_cents)],["currency","Währung",row.currency || "EUR"],["due_date","Fälligkeitsdatum",row.due_date]];
+    const preview = node("div"), confirmation = node("label", " Ich bestätige die angezeigten Werte anhand des Belegs."), checkbox = node("input"); checkbox.type = "checkbox";
+    confirmation.append(checkbox); confirmation.hidden = true;
+    const save = node("button", "Korrektur bestätigen und Register aktualisieren"); save.type = "submit"; save.disabled = true;
+    const inspect = node("button", "Änderungen prüfen", "secondary"); inspect.type = "button";
+    let approved = null;
+    for (const [key,label,value] of fields) {
+      const wrapper = node("label", label), input = node("input"); input.type = key.includes("date") ? "date" : "text";
+      input.value = value || ""; input.maxLength = 512;
+      input.addEventListener("input", () => { approved = null; checkbox.checked = false; save.disabled = true; confirmation.hidden = true; preview.replaceChildren(); });
+      inputs[key] = input; wrapper.append(input); form.append(wrapper);
+    }
+    inspect.addEventListener("click", () => {
+      approved = Object.fromEntries(Object.entries(inputs).map(([key,input]) => [key,input.value]));
+      preview.replaceChildren(...fields.map(([key,label]) => node("p", `${label}: ${approved[key] || "leer"}`)));
+      confirmation.hidden = false; checkbox.checked = false; save.disabled = true;
+    });
+    checkbox.addEventListener("change", () => { save.disabled = !approved || !checkbox.checked; });
+    form.addEventListener("submit", event => { event.preventDefault(); return run(async () => {
+      if (!approved || !checkbox.checked) throw new Error("Zuerst die Korrektur prüfen und bestätigen.");
+      const requestedAt = performance.now();
+      renderStatus(await gateway.call("invoices.correct", { attachment_hash:row.attachment_hash, expected_record_sha256:row.record_sha256, ...approved }), requestedAt);
+      message("Korrektur angefordert. Das bestätigte Ergebnis steht im Bereich Prüffälle.");
+    }); });
+    form.append(inspect, preview, confirmation, save); section.append(form); target.append(section);
+  }
+}
+
+function renderInvoiceComparison() {
+  const view = state.current?.invoice_comparison, target = $("invoice-comparison");
+  target.replaceChildren();
+  $("invoice-adopt").disabled = !(view?.complete && view.eligible_legacy_count > 0 && !view.duplicate_register_hash_count);
+  if (!view?.observed_at) { target.textContent = "Noch kein aktueller Bestandsabgleich. Bei einem fehlgeschlagenen Versuch erneut prüfen."; return; }
+  target.append(node("p", `Bestandsabgleich: ${view.complete ? "vollständig" : "unvollständig"} · ${new Date(view.observed_at * 1000).toLocaleString("de-DE")}`));
+  for (const [key,label] of [["remote_pdf_count","PDFs in Nextcloud"],["register_row_count","Registereinträge"],["eligible_legacy_count","Zuordenbare Altbelege"],["missing_pdf_count","Fehlende PDF-Pfade"],["untracked_pdf_count","Nicht zugeordnete PDFs"],["metadata_conflict_count","Abweichende Metadaten"],["size_mismatch_count","Abweichende Dateigrößen"]]) target.append(node("p", `${label}: ${view[key]}`));
+  if (Number.isSafeInteger(view.associated)) target.append(node("p", `${view.associated} Altbelege zugeordnet. Bestand erneut prüfen.`));
+}
+$("invoice-check").addEventListener("click", () => run(async () => {
+  const requestedAt = performance.now();
+  renderStatus(await gateway.call("invoices.check", {}), requestedAt);
+  message("Bestandsprüfung abgeschlossen; das Ergebnis steht unter Rechnungen.");
+}));
+$("invoice-adopt").addEventListener("click", () => run(async () => {
+  const preview = state.current?.invoice_comparison;
+  if (!preview?.complete || !preview.digest) throw new Error("Zuerst den Bestand vollständig prüfen.");
+  const requestedAt = performance.now();
+  renderStatus(await gateway.call("invoices.adopt", { expected_preview_sha256: preview.digest }), requestedAt);
+  message("Zuordnung ausgeführt oder Ergebnis noch unbestätigt. Bitte das Ergebnis prüfen und den Bestand neu laden.");
+}));
+function renderInvoiceProcess() {
+  window.clearTimeout(invoiceExpiryTimer);
+  const target = $("invoice-process"), runtime = state.current?.invoice_runtime;
+  target.replaceChildren();
+  if (!state.authenticated || !runtime?.observed_at) {
+    target.textContent = "Noch keine aktuelle Prozessbeobachtung vorhanden. Eine gespeicherte Archivzuordnung bestätigt keinen erfolgreichen Rechnungslauf.";
+    return;
+  }
+  const age = Date.now() / 1000 - runtime.observed_at;
+  const stale = runtime.state === "stale" || age < 0 || age > 86400;
+  target.append(node("p", `${stale ? "Veraltete Beobachtung" : "Letzter Rechnungsversuch"}: ${new Date(runtime.observed_at * 1000).toLocaleString("de-DE")}.`));
+  const labels = { unknown: "Unbekannt", running: "Läuft", success: "Erfolgreich", review: "Prüfbedarf", failed: "Fehlgeschlagen", skipped: "Übersprungen" };
+  for (const [key, label] of [["incoming", "Eingang"], ["antivirus", "Virenprüfung"], ["extraction", "Texterkennung"], ["validation", "Datenprüfung"], ["pdf", "PDF-Ablage"], ["register", "Jahresregister"]]) {
+    const stage = runtime.stages?.[key];
+    target.append(node("p", `${label}: ${stale ? "Veraltet – " : ""}${labels[stage?.state] || "Unbekannt"}${stage?.code ? " (" + stage.code + ")" : ""}${stage?.last_success_at ? " · Letzter Erfolg: " + new Date(stage.last_success_at * 1000).toLocaleString("de-DE") : ""}`));
+  }
+  target.append(node("p", "Lokale Prozessbeobachtung; kein aktueller Bestandsnachweis in Nextcloud. Bei mehreren Anhängen zeigt jede Stufe ihre letzte Beobachtung.", "muted"));
+  if (!stale) invoiceExpiryTimer = window.setTimeout(renderInvoiceProcess, Math.max(1, (86400 - age) * 1000 + 1));
+}
+$("invoice-browse").addEventListener("click", () => run(async () => {
+  await browse(invoiceSelection?.folder || "");
+  $("folders-heading").focus();
+}));
+$("invoice-save").addEventListener("click", () => run(async () => {
+  const selected = invoiceSelection, current = state.current;
+  if (!selected || selected.account_id !== current?.account_id || selected.revision !== current.revision) throw new Error("Ordnerauswahl ist veraltet. Bitte erneut auswählen.");
+  const requestedAt = performance.now();
+  const result = await gateway.call("invoices.configure", { account_id: selected.account_id, expected_revision: current.revision,
+    folder: selected.folder, file_id: selected.file_id, enabled: $("invoice-enabled").checked });
+  renderStatus(result, requestedAt);
+  message("Rechnungsablage gespeichert. Der Prozessstatus wird getrennt geprüft.");
+}));
+
 function renderStatus(current, requestedAt) {
   const previous = state.current;
   if (!current.connected || current.account_id !== state.current?.account_id || current.revision !== state.current?.revision) {
@@ -941,6 +1055,7 @@ function renderStatus(current, requestedAt) {
   if (accessContext(current) !== accessContext()) clearAccessDraft();
   for (const row of current.access?.rows || []) rowRequestedAt.set(row, requestedAt);
   state.current = current;
+  renderInvoices();
   access.blocked = false;
   overviewRefreshState = null;
   renderAccess();
@@ -1238,6 +1353,17 @@ async function browse(path) {
       target.append(node("p", `Geprüfter Ordner: ${own.path || "Kontohauptordner"}. Gemeldete Serverrechte. Lesen: ${right(own.can_read)}. Dateien erstellen: ${right(own.can_create_file)}. Unterordner erstellen: ${right(own.can_mkdir)}.`));
       target.append(node("p", `Leseprüfung: ${own.read_check?.status === "ok" ? "erfolgreich" : "unbestätigt"}${own.read_check?.code ? " (" + own.read_check.code + ")" : ""}. Prüfumfang: eine Ordnerebene.`, "muted"));
       if (age.remaining > 0) folderExpiryTimer = window.setTimeout(showFolder, age.remaining + 1);
+      if (accessRow && own.path && age.state === "fresh") {
+        const select = node("button", "Diesen Ordner für Rechnungen auswählen", "secondary"); select.type = "button";
+        select.addEventListener("click", () => {
+          if (!state.authenticated || result.account_id !== state.current?.account_id || result.revision !== state.current?.revision) return;
+          invoiceSelection = { folder: own.path, file_id: accessRow.scope.file_id, account_id: result.account_id, revision: result.revision };
+          $("invoice-selection").textContent = `Auswahl: ${own.path} – noch nicht gespeichert`;
+          $("invoice-save").disabled = false;
+          $("invoices-heading").focus();
+        });
+        target.append(select);
+      }
       if (accessRow) {
         const link = node("a", "Zugriff für den Agenten festlegen"); link.href = "#access-heading";
         target.append(link);

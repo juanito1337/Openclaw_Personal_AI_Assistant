@@ -161,6 +161,8 @@ def read_reprocess_candidates(
     source_year: int,
     limit: int,
 ) -> list[dict[str, object]]:
+    from personal_assistant.nextcloud_connection import current_archive_identity
+
     normalized_status, normalized_year, normalized_limit = _validate_selector(
         status, source_year, limit
     )
@@ -185,12 +187,13 @@ def read_reprocess_candidates(
                    m.received_at AS message_received_at
             FROM invoices i
             LEFT JOIN messages m ON m.stable_key = i.stable_key
-            WHERE i.status IN ('uploaded', 'duplicate')
+            WHERE i.archive_id = ? AND i.status IN ('uploaded', 'duplicate')
               AND COALESCE(i.nextcloud_path, '') != ''
               AND {condition}
               AND COALESCE(i.extraction_status, '') NOT IN ('confirmed', 'confirmed-manual')
             ORDER BY i.created_at, i.id
-            """
+            """,
+            (current_archive_identity(),),
         )
         selected: list[dict[str, object]] = []
         for row in cursor:

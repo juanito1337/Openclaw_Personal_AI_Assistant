@@ -33,7 +33,12 @@ CALENDAR_MAIL_SELECTION = "managed-account-calendar-mail-selection-required"
 
 
 def require_mail_automation(snapshot, selection):
-    """The managed setup has no account-bound target for these legacy automations."""
+    """Require explicit account-bound targets for managed business workflows."""
+    if selection == ARCHIVE_SELECTION and snapshot.mode == "active":
+        from personal_assistant.invoice_archive import require_archive
+
+        require_archive(snapshot)
+        return
     if snapshot.mode != "legacy" or snapshot.connection:
         raise PermissionError(
             f"scope-unbound: {selection}; Fachziel in der Nextcloud-Einrichtung separat auswaehlen"

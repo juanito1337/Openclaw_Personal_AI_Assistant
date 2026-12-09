@@ -209,7 +209,11 @@ class WorkspaceServiceMixin:
             (item for item in listing["items"] if item.get("kind") == "file"),
             key=lambda item: (str(item.get("path", "")).casefold(), str(item.get("path", ""))),
         )
-        truncated = len(items) > bounded_limit
+        truncated = (
+            len(items) > bounded_limit
+            or listing.get("results_may_be_truncated", False)
+            or listing.get("complete") is not True
+        )
         return {
             "ok": True,
             "connector": "native-nextcloud-webdav",

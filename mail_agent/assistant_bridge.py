@@ -24,6 +24,16 @@ def _legacy_automation(selection, *, returns_bytes=False):
             try:
                 with admit_projection(initial) as current:
                     require_mail_automation(current, selection)
+                    if selection == ARCHIVE_SELECTION and current.mode == "active":
+                        from personal_assistant.invoice_archive import archive_identity, require_archive
+
+                        if archive_identity(current) != args[0]._invoice_archive_id:
+                            raise PermissionError("invoice-archive-changed")
+                        require_archive(
+                            current,
+                            resource_id=kwargs.get("resource_id", "nextcloud-files-main"),
+                            path=kwargs.get("remote_path"),
+                        )
                 result = method(*args, **kwargs)
                 with admit_projection(initial):
                     return result
@@ -45,6 +55,9 @@ class PersonalAssistantActionBridge:
 
     def __init__(self, *, dry_run: bool = False, config_path: Path | None = None) -> None:
         self.dry_run = dry_run
+        from personal_assistant.nextcloud_connection import current_archive_identity
+
+        self._invoice_archive_id = current_archive_identity()
         self.config_path = Path(config_path).expanduser().resolve() if config_path is not None else None
 
     def _open(self) -> PersonalAssistant:
@@ -52,12 +65,17 @@ class PersonalAssistantActionBridge:
         # otherwise falls back to the normal workspace configuration.
         return create_personal_assistant(load_assistant_config(self.config_path))
 
-    @staticmethod
-    def _check_open_automation(assistant, selection):
+    def _check_open_automation(self, assistant, selection):
         initial = getattr(assistant.registry, "access_snapshot", None)
         if initial is not None:
             with admit_projection(initial) as current:
                 require_mail_automation(current, selection)
+                if selection == ARCHIVE_SELECTION and current.mode == "active":
+                    from personal_assistant.invoice_archive import archive_identity
+
+                    if archive_identity(current) != self._invoice_archive_id:
+                        raise PermissionError("invoice-archive-changed")
+                    assistant.nextcloud_files.invoice_archive_context = True
 
     @_legacy_automation(ARCHIVE_SELECTION)
     def health(self, *, resource_id: str = "nextcloud-files-main") -> OperationResult:
@@ -65,6 +83,17 @@ class PersonalAssistantActionBridge:
         try:
             self._check_open_automation(assistant, ARCHIVE_SELECTION)
             resource = assistant.registry.get(resource_id)
+            if getattr(getattr(assistant.registry, "access_snapshot", None), "mode", "legacy") == "active":
+                from personal_assistant.invoice_archive import require_archive
+
+                archive = require_archive(assistant.registry.access_snapshot, resource_id=resource_id)
+                assistant.nextcloud_files.verified_entry(archive["folder"])
+                return OperationResult(
+                    True,
+                    "archive-live-read-ok",
+                    "Archividentität und Lesezugriff live geprüft; "
+                    "Schreibrechte werden pro Schreibzugriff geprüft",
+                )
             if not resource.enabled:
                 return OperationResult(False, "resource-disabled", f"Ressource {resource_id} ist deaktiviert")
             if "create" not in resource.permissions:
@@ -87,7 +116,14 @@ class PersonalAssistantActionBridge:
         content_type: str = "application/pdf",
         resource_id: str = "nextcloud-files-main",
     ) -> OperationResult:
-        key = f"invoice-upload:{attachment_hash}:{remote_path}"
+        from personal_assistant.nextcloud_connection import current_archive_identity
+
+        identity = current_archive_identity()
+        key = (
+            f"invoice-upload:{identity}:{attachment_hash}:{remote_path}"
+            if identity
+            else f"invoice-upload:{attachment_hash}:{remote_path}"
+        )
         if self.dry_run:
             return OperationResult(
                 True,
@@ -118,8 +154,10 @@ class PersonalAssistantActionBridge:
                     "path": remote_path,
                     "content_type": content_type,
                     "overwrite": False,
+                    "invoice_archive": True,
                     "source_message": message.stable_key,
                     "attachment_sha256": attachment_hash,
+                    "sha256": hashlib.sha256(data).hexdigest(),
                 },
                 idempotency_key=key,
             )
@@ -175,9 +213,23 @@ class PersonalAssistantActionBridge:
         year: int,
         remote_path: str,
         resource_id: str = "nextcloud-files-main",
+        approved_previous_rows: dict | None = None,
     ) -> OperationResult:
         digest = hashlib.sha256(data).hexdigest()
-        key = f"invoice-register-sync:{year}:{digest}:{remote_path}"
+        from personal_assistant.nextcloud_connection import current_archive_identity
+
+        identity = current_archive_identity()
+        key = (
+            f"invoice-register-sync:{identity}:{year}:{digest}:{remote_path}"
+            if identity
+            else f"invoice-register-sync:{year}:{digest}:{remote_path}"
+        )
+        if approved_previous_rows:
+            import json
+
+            key += (
+                ":" + hashlib.sha256(json.dumps(approved_previous_rows, sort_keys=True).encode()).hexdigest()
+            )
         if self.dry_run:
             return OperationResult(
                 True,
@@ -208,6 +260,7 @@ class PersonalAssistantActionBridge:
                     "sha256": digest,
                     "managed_invoice_register": True,
                     "year": int(year),
+                    **({"approved_previous_rows": approved_previous_rows} if approved_previous_rows else {}),
                 },
                 idempotency_key=key,
             )
@@ -236,6 +289,27 @@ class PersonalAssistantActionBridge:
     export_invoice_register = sync_invoice_register
 
     @_legacy_automation(ARCHIVE_SELECTION, returns_bytes=True)
+    def read_invoice_register(self, *, remote_path: str, resource_id: str = "nextcloud-files-main") -> bytes:
+        import re
+
+        if self.dry_run:
+            raise PermissionError("invoice-register-read-dry-run")
+        assistant = self._open()
+        try:
+            self._check_open_automation(assistant, ARCHIVE_SELECTION)
+            if not re.search(r"/(20\d{2}|2100)/Rechnungen_\1\.csv$", remote_path):
+                raise PermissionError("archive-register-path-invalid")
+            files = assistant.nextcloud_files
+            entries = [
+                item for item in files.list_folder(remote_path.rpartition("/")[0]) if item.path == remote_path
+            ]
+            if len(entries) != 1 or not entries[0].etag:
+                raise PermissionError("archive-register-etag-required")
+            return files.download(remote_path, expected_etag=entries[0].etag, max_bytes=50_000_000)
+        finally:
+            assistant.close()
+
+    @_legacy_automation(ARCHIVE_SELECTION, returns_bytes=True)
     def read_invoice_pdf(
         self,
         *,
@@ -251,7 +325,11 @@ class PersonalAssistantActionBridge:
             resource = assistant.registry.get(resource_id)
             if not resource.enabled:
                 raise PermissionError(f"Ressource {resource_id} ist deaktiviert")
-            if "read" not in resource.permissions:
+            if (
+                "read" not in resource.permissions
+                and getattr(getattr(assistant.registry, "access_snapshot", None), "mode", "legacy")
+                != "active"
+            ):
                 raise PermissionError(f"Ressource {resource_id} besitzt kein read-Recht")
             clean_path = assistant.nextcloud_files.clean_path(remote_path)
             clean_folder = assistant.nextcloud_files.clean_path(allowed_folder)

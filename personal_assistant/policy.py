@@ -91,12 +91,18 @@ class PolicyEngine:
                 file_operation = {"create": "create_file", "mkdir": "mkdir", "read": "read"}.get(operation)
                 if (
                     not file_operation
-                    or payload.get("overwrite")
-                    or payload.get("managed_invoice_register")
+                    or (payload.get("overwrite") and not payload.get("managed_invoice_register"))
                     or resource.kind != "file-root"
                 ):
                     return PolicyDecision(False, False, "operation-not-allowed")
                 try:
+                    if payload.get("managed_invoice_register") or payload.get("invoice_archive"):
+                        from .invoice_archive import require_archive
+
+                        require_archive(snapshot, resource_id=resource.id, path=payload.get("path"))
+                        # Archive-marked requests re-probe the bound folder and
+                        # current server rights at the transport before every IO.
+                        permissions = tuple(set(permissions) | {"read", "create"})
                     context = file_context(snapshot, payload.get("path"), file_operation)
                     active_file_access = True
                     if context.scope.resource_id != resource.id:

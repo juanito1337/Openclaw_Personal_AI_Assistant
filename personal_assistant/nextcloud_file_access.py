@@ -139,7 +139,23 @@ def guard_file_request(snapshot, access, method, href, headers, data, send):
     path, operation = access.target_path, access.operation
     conn = snapshot.connection
     require(_path(conn, href) == path)
-    require(file_context(snapshot, path, operation) == access)
+    register = access.object_uid == "invoice-register"
+    archive_request = access.object_uid in {"invoice-register", "invoice-archive", "invoice-archive-read"}
+    require(
+        file_context(snapshot, path, operation)
+        == (replace(access, object_uid="") if archive_request else access)
+    )
+    if archive_request:
+        from .invoice_archive import require_archive
+
+        read_only_archive = access.object_uid == "invoice-archive-read"
+        if read_only_archive:
+            require(method in {"GET", "PROPFIND"} and operation in {"read", "list"}, "operation-not-allowed")
+        archive = require_archive(snapshot, allow_paused=read_only_archive)
+        base, target = path_segments(archive["folder"]), path_segments(path)
+        require(target[: len(base)] == base, "archive-path-outside-target")
+        root = _probe(conn, archive["folder"], send)
+        require(root and root[0] and root[1] == archive["file_id"], "folder-identity-changed")
     headers = dict(headers or {})
     listing = method == "PROPFIND" and headers == {"Depth": "1"} and data == LISTING and operation == "list"
     metadata = (
@@ -158,18 +174,46 @@ def guard_file_request(snapshot, access, method, href, headers, data, send):
         and headers.get("Content-Length", str(len(data))) == str(len(data))
     )
     mkdir = method == "MKCOL" and operation == "mkdir" and headers == {"If-None-Match": "*"} and data is None
-    require(listing or metadata or reading or upload or mkdir, "operation-not-allowed")
+    register_write = register and method == "PUT" and operation == "create_file" and isinstance(data, bytes)
+    if register_write:
+        from .invoice_archive import validate_register
+
+        archive = validate_register(snapshot, path, data)
+        require(
+            set(headers) <= {"If-Match", "If-None-Match", "Content-Type", "Content-Length"},
+            "operation-not-allowed",
+        )
+        require(headers.get("Content-Length") == str(len(data)), "operation-not-allowed")
+        require(
+            (headers.get("If-None-Match") == "*" and "If-Match" not in headers)
+            or (
+                "If-None-Match" not in headers
+                and re.fullmatch(r'"[^"\x00-\x20\x7f]+"', headers.get("If-Match", ""))
+            ),
+            "operation-not-allowed",
+        )
+        root = _probe(conn, archive["folder"], send)
+        require(root and root[0] and root[1] == archive["file_id"], "folder-identity-changed")
+    require(listing or metadata or reading or upload or mkdir or register_write, "operation-not-allowed")
     scope_path = access.scope.path
     selected = _probe(conn, scope_path, send)
     require(selected and selected[0] and selected[1] == access.scope.file_id, "folder-identity-changed")
-    required_flag = "C" if upload else "K" if mkdir else "G"
+    required_flag = "C" if upload or register_write else "K" if mkdir else "G"
     require("G" in selected[2] and required_flag in selected[2], "server-right-missing")
     if path != scope_path:
         parent = path.rpartition("/")[0]
         evidence = selected if parent == scope_path else _probe(conn, parent, send)
         require(evidence and evidence[0], "rights-unverified")
         require("G" in evidence[2] and required_flag in evidence[2], "server-right-missing")
-    if upload or mkdir:
+    if register_write:
+        target = _probe(conn, path, send)
+        if "If-Match" in headers:
+            require(
+                target and not target[0] and "G" in target[2] and "U" in target[2], "server-right-missing"
+            )
+        else:
+            require(target is None, "target-exists")
+    elif upload or mkdir:
         require(scope_path != path, "folder-identity-changed")
         require(_probe(conn, path, send) is None, "target-exists")
     elif listing or reading:

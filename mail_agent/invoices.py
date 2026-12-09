@@ -140,6 +140,42 @@ class InvoiceManager:
         return InvoiceDecision([], float(model.confidence if model else 0.0), "PDF-Anhang ist nicht sicher als Rechnung erkennbar")
 
     def process(self, message: ParsedMessage, classification: Classification) -> OperationResult:
+        from personal_assistant.invoice_archive import archive_identity, archive_status
+        from personal_assistant.nextcloud_connection import load_access_snapshot
+
+        snapshot = load_access_snapshot()
+        if snapshot.mode != "legacy":
+            identity = archive_identity(snapshot)
+            target = archive_status(snapshot)
+            if (
+                identity != self.storage.invoice_archive_id
+                or identity != getattr(self.bridge, "_invoice_archive_id", None)
+                or target.get("folder") != self.settings.folder
+                or target.get("resource_id") != self.settings.resource_id
+            ):
+                return OperationResult(
+                    False,
+                    "invoice-archive-changed",
+                    "Archivzuordnung wurde geändert; Verarbeitung mit aktuellem Stand neu starten",
+                )
+        from .invoice_process_status import InvoiceProcessStatus
+
+        self.observation = InvoiceProcessStatus(
+            self.storage.path,
+            self.settings.resource_id,
+            self.settings.folder,
+            dry_run=self.dry_run,
+            archive_id=self.storage.invoice_archive_id,
+        )
+        try:
+            result = self._process(message, classification)
+        except Exception:
+            self.observation.finish(False, "invoice-processing-error")
+            raise
+        self.observation.finish(result.ok, result.status)
+        return result
+
+    def _process(self, message: ParsedMessage, classification: Classification) -> OperationResult:
         cfg = self.config.invoices
         if not self.settings.enabled:
             return OperationResult(True, "invoice-archive-disabled", "Rechnungsarchivierung ist im zentralen Tool-Setup deaktiviert")
@@ -158,6 +194,7 @@ class InvoiceManager:
         if decision.confidence < cfg.min_confidence:
             return OperationResult(True, "invoice-review-required", "Rechnungssicherheit liegt unter dem Schwellwert")
 
+        self.observation.start()
         too_large = [item.filename for item in decision.attachments if item.size > cfg.max_pdf_bytes]
         if too_large:
             return OperationResult(
@@ -177,6 +214,7 @@ class InvoiceManager:
         register_paths: set[str] = set()
 
         for attachment in decision.attachments:
+            self.observation.stage("antivirus", "running")
             scan = (
                 self.antivirus.scan_bytes(
                     attachment.data,
@@ -201,15 +239,22 @@ class InvoiceManager:
                     + (scan.detail or scan.status),
                 )
 
+            self.observation.stage("antivirus", "success" if scan is not None else "unknown")
             existing = self.storage.get_invoice(attachment.sha256)
             if existing and str(existing["status"] or "") in {"uploaded", "duplicate"}:
                 metadata: InvoiceMetadata | None = None
-                if not str(existing["extraction_status"] or ""):
+                self.observation.stage("pdf", "skipped", "local-duplicate-not-live-verified")
+                if not str(existing["extraction_status"] or "") and not self.storage.invoice_archive_id:
+                    self.observation.stage("extraction", "running")
                     metadata = self.extractor.extract(
                         attachment.data,
                         message,
                         filename=attachment.filename,
                         scanner_identity=str(getattr(scan, "scanner_identity", "") or ""),
+                    )
+                    self.observation.stage("extraction", "success")
+                    self.observation.stage(
+                        "validation", "success" if metadata.status == "confirmed" else "review"
                     )
                     record = self._metadata_record(message, metadata)
                     if not self.dry_run:
@@ -242,14 +287,18 @@ class InvoiceManager:
                     metadata_review_required.append(remote_path)
                 continue
 
+            self.observation.stage("extraction", "running")
             metadata = self.extractor.extract(
                 attachment.data,
                 message,
                 filename=attachment.filename,
                 scanner_identity=str(getattr(scan, "scanner_identity", "") or ""),
             )
+            self.observation.stage("extraction", "success")
+            self.observation.stage("validation", "success" if metadata.status == "confirmed" else "review")
             remote_folder = self._target_folder(message, metadata)
             remote_path = f"{remote_folder}/{self._target_filename(message, attachment, metadata)}"
+            self.observation.stage("pdf", "running")
             result = self.bridge.archive_invoice(
                 message=message,
                 attachment_hash=attachment.sha256,
@@ -258,6 +307,7 @@ class InvoiceManager:
                 content_type="application/pdf",
                 resource_id=self.settings.resource_id,
             )
+            self.observation.stage("pdf", "success" if result.ok else "failed", result.status)
             if not result.ok:
                 if not self.dry_run:
                     self.storage.record_invoice(
@@ -338,6 +388,9 @@ class InvoiceManager:
         return OperationResult(True, "invoice-duplicate", detail, destination=destination, path=", ".join(paths))
 
     def _sync_register(self, year: int) -> OperationResult:
+        observation = getattr(self, "observation", None)
+        if observation:
+            observation.stage("register", "running")
         try:
             rendered = self.register.render(year, invoice_folder=self.settings.folder)
             result = self.bridge.sync_invoice_register(
@@ -346,11 +399,15 @@ class InvoiceManager:
                 remote_path=rendered.path,
                 resource_id=self.settings.resource_id,
             )
+            if observation:
+                observation.stage("register", "success" if result.ok else "failed", result.status)
             if not result.ok:
                 self.log.error("Rechnungsregister konnte nicht aktualisiert werden: %s", result.detail)
                 return OperationResult(False, "invoice-register-failed", result.detail, path=rendered.path)
             return OperationResult(True, result.status, result.detail, destination=result.destination, path=rendered.path)
         except Exception as exc:
+            if observation:
+                observation.stage("register", "failed", "invoice-register-failed")
             self.log.error("Rechnungsregister konnte nicht aktualisiert werden: %s", exc)
             return OperationResult(False, "invoice-register-failed", str(exc))
 

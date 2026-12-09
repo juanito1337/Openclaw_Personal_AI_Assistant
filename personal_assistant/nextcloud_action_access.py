@@ -39,9 +39,19 @@ def action_provenance(snapshot, action_type, resource_id, payload):
         from .nextcloud_file_access import file_context
 
         operation = {"create": "create_file", "mkdir": "mkdir"}.get(operation)
-        if not operation or payload.get("overwrite") or payload.get("managed_invoice_register"):
+        if not operation or (payload.get("overwrite") and not payload.get("managed_invoice_register")):
             raise PermissionError("operation-not-allowed")
         target = payload.get("path")
+        if payload.get("managed_invoice_register") or payload.get("invoice_archive"):
+            from .invoice_archive import require_archive
+
+            archive = require_archive(snapshot, resource_id=resource_id, path=target)
+            if payload.get("managed_invoice_register"):
+                relative = target[len(archive["folder"]) + 1 :]
+                if action_type != "files.create" or not re.fullmatch(
+                    r"(20\d{2}|2100)/Rechnungen_\1\.csv", relative
+                ):
+                    raise PermissionError("archive-register-path-invalid")
         scope = file_context(snapshot, target, operation).scope
         if scope.resource_id != resource_id:
             raise PermissionError(_UNBOUND)
@@ -50,9 +60,20 @@ def action_provenance(snapshot, action_type, resource_id, payload):
     else:
         raise PermissionError(_UNBOUND)
     decision = decide_access(snapshot, scope, operation, target_path=target)
-    if not decision.allowed:
+    archive_live_recheck = (
+        domain == "files"
+        and (payload.get("managed_invoice_register") or payload.get("invoice_archive"))
+        and decision.code == "rights-stale"
+    )
+    if not decision.allowed and not archive_live_recheck:
         raise PermissionError(decision.code)
+    archive_provenance = {}
+    if domain == "files" and (payload.get("managed_invoice_register") or payload.get("invoice_archive")):
+        from .invoice_archive import archive_identity
+
+        archive_provenance = {"invoice_archive_id": archive_identity(snapshot)}
     return {
+        **archive_provenance,
         "binding": snapshot.binding.to_dict(),
         "scope": scope.to_dict(),
         "operation": operation,
@@ -88,7 +109,8 @@ def action_payload(snapshot, action_type, resource_id, stored, *, require_read=F
             target_path=provenance["target_path"],
             expected_binding=provenance["binding"],
         )
-        if not visibility.allowed:
+        archive_local_visibility = provenance.get("invoice_archive_id") and visibility.code == "rights-stale"
+        if not visibility.allowed and not archive_local_visibility:
             raise PermissionError(visibility.code)
     return payload
 

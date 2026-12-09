@@ -56,6 +56,8 @@ def run_external(args: argparse.Namespace, *, initial=None) -> int:
         if args.yes:
             command.append("--yes")
     elif args.invoices_command == "correct":
+        if getattr(args, "expected_record_sha256", ""):
+            command += ["--expected-record-sha256", args.expected_record_sha256]
         command += [
             "--hash",
             args.attachment_hash,
@@ -90,6 +92,12 @@ def run_external(args: argparse.Namespace, *, initial=None) -> int:
 
 
 def handle(args: argparse.Namespace, assistant: Any, emit: Any) -> int:
+    if args.invoices_command in {"reconcile", "adopt-legacy"}:
+        from mail_agent.invoice_reconciliation import run_reconciliation
+
+        result = run_reconciliation(assistant, expected_digest=getattr(args, "expected_preview_sha256", None))
+        emit(result)
+        return 0 if result.get("complete") else 1
     if args.invoices_command == "files":
         result = assistant.list_invoice_files(limit=max(1, args.limit))
         emit(result)
