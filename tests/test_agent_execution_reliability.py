@@ -296,7 +296,7 @@ source = 'const Date = globalThis.__hookTestDate;\n' + source + `
 export const fixtureStats = () => ({
   routes:routeByRun.size,prompts:promptByRun.size,evidence:evidenceByRun.size,
   sessions:sessionByRun.size,obligations:obligationByRun.size,
-  retry:retryByRun.size,invalid:invalidArgumentsByRun.size,timing:turnLatencyByRun.size,
+  retry:retryByRun.size,revisionPrompts:revisionPromptByRun.size,invalid:invalidArgumentsByRun.size,timing:turnLatencyByRun.size,
   confirmations:confirmationByRun.size,pending:pendingConfirmationsBySession.size,ledger:ledger.size(),
 });
 `;
@@ -706,3 +706,68 @@ console.log(JSON.stringify({evidence,missingFlag}));
     for evidence in data.values():
         assert not evidence["postcondition_verified"]
         assert "write-success" not in evidence["allowed_claims"]
+
+
+@pytest.mark.parametrize(
+    "variant", ["valid", "changed", "foreign-session", "foreign-run", "expired", "replay", "foreign-sender"]
+)
+def test_bound_internal_revision_preserves_only_original_turn(variant: str) -> None:
+    data = _node(
+        HOOK_HARNESS
+        + r"""
+const original = 'Welche Termine habe ich heute?';
+await begin('run', original);
+const generation = runRetention.generation('run');
+const revision = await hooks.get('before_agent_finalize')(
+  {runId:'run',lastAssistantMessage:'Es gibt keine Termine.'},{runId:'run'});
+const prefix = 'Before accepting the previous final answer, apply this revision request '
+  + 'and produce the revised final answer. Do not repeat completed work or rerun tools '
+  + 'unless the request explicitly requires it.';
+let prompt = prefix + '\n\n' + revision.reason;
+let run = 'run', session = 'session';
+if (VARIANT === 'changed') prompt += ' Bitte neue Aufgabe erstellen';
+if (VARIANT === 'foreign-session') session = 'other';
+if (VARIANT === 'foreign-run') { run = 'other'; await begin(run, original); }
+if (VARIANT === 'expired') now += runtime.RUN_RETENTION.ttlMs;
+if (VARIANT === 'replay') await begin(run, prompt, session);
+const context = VARIANT === 'foreign-sender'
+  ? await hooks.get('before_prompt_build')({runId:run,prompt,sessionKey:session},
+      {runId:run,sessionKey:session,requesterSenderId:'other'})
+  : await begin(run, prompt, session);
+const replyResult = await reply(run, 'Der Abruf ist nicht abgeschlossen.');
+console.log(JSON.stringify({context,replyResult:replyResult??null,
+  generationSame:runRetention.generation(run)===generation,calls:operationCalls()}));
+""".replace("VARIANT", json.dumps(variant))
+    )
+    assert data["calls"] == 0
+    if variant == "valid":
+        assert data["generationSame"]
+        assert "turn-state-missing-or-expired" not in data["context"]["prependContext"]
+        assert (
+            not data["replyResult"] or data["replyResult"]["reason"] != "personal-assistant-turn-state-guard"
+        )
+    else:
+        assert data["replyResult"]["reason"] == "personal-assistant-turn-state-guard"
+
+
+def test_internal_revision_does_not_extend_original_authorization_deadline() -> None:
+    data = _node(
+        HOOK_HARNESS
+        + r"""
+await begin('run','Welche Termine habe ich heute?');
+const revision = await hooks.get('before_agent_finalize')(
+  {runId:'run',lastAssistantMessage:'Es gibt keine Termine.'},{runId:'run'});
+now += runtime.RUN_RETENTION.ttlMs - 1;
+await begin('run','Before accepting the previous final answer, apply this revision request '
+  + 'and produce the revised final answer. Do not repeat completed work or rerun tools '
+  + 'unless the request explicitly requires it.\n\n'+revision.reason);
+const before = runRetention.canAuthorize('run');
+now += 1;
+const after = runRetention.canAuthorize('run');
+console.log(JSON.stringify({before,after,stats:loaded.stats(),calls:operationCalls()}));
+"""
+    )
+    assert data["before"] is True
+    assert data["after"] is False
+    assert data["stats"]["revisionPrompts"] == 0
+    assert data["calls"] == 0

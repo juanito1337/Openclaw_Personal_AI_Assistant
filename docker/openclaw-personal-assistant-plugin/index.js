@@ -43,6 +43,11 @@ const routeByRun = new Map();
 const evidenceByRun = new Map();
 const obligationByRun = new Map();
 const retryByRun = new Set();
+const revisionPromptByRun = new Map();
+// Pinned OpenClaw embedded-runner protocol: it wraps `reason`, not
+// retry.instruction, on before_agent_finalize revisions. Match the entire
+// one-use prompt; never accept an arbitrary changed prompt for an existing run.
+const FINALIZE_REVISION_PREFIX = "Before accepting the previous final answer, apply this revision request and produce the revised final answer. Do not repeat completed work or rerun tools unless the request explicitly requires it.";
 const invalidArgumentsByRun = new Map();
 const turnLatencyByRun = new Map();
 const promptByRun = new Map();
@@ -64,7 +69,7 @@ function revokeRunAuthorizations(key) {
 }
 const runRetention = createRunRetention({ onAuthorizationExpire: revokeRunAuthorizations, onEvict(key) {
   for (const store of [routeByRun, evidenceByRun, obligationByRun, retryByRun,
-    invalidArgumentsByRun, turnLatencyByRun, promptByRun, sessionByRun, requesterByRun, confirmationByRun,
+    revisionPromptByRun, invalidArgumentsByRun, turnLatencyByRun, promptByRun, sessionByRun, requesterByRun, confirmationByRun,
     writeInFlightByRun]) store.delete(key);
   revokeRunAuthorizations(key);
 } });
@@ -606,7 +611,14 @@ export default definePluginEntry({
       const hookStarted = Date.now();
       const key = String(event.runId || runKey(ctx));
       const session = conversationKey(ctx, event);
-      const prompt = String(event.prompt ?? "");
+      let prompt = String(event.prompt ?? "");
+      if (runRetention.has(key) && revisionPromptByRun.get(key) === prompt &&
+          sessionByRun.get(key) === session && requesterByRun.get(key)?.sender === sdkSender(ctx)) {
+        revisionPromptByRun.delete(key);
+        // Keep the original user authorization, evidence, generation and TTL.
+        // The synthetic revision is never routed as a fresh user instruction.
+        prompt = promptByRun.get(key);
+      }
       if (runRetention.has(key) && (promptByRun.get(key) !== prompt || sessionByRun.get(key) !== session)) {
         runRetention.retire(key);
         return { prependContext: "turn-state-missing-or-expired; neue Anweisung benoetigt eine neue Run-ID" };
@@ -886,9 +898,11 @@ export default definePluginEntry({
       const instruction = route.calendar_day_request === "today" && !obligationByRun.get(key)
         ? "Nutze nextcloud.calendar.today ohne Ressourceneinschraenkung, sofern noch kein aktueller Tagesbefund vorliegt. Bei vollstaendig belegtem leerem Tag antworte exakt: Heute hast du keine Termine. Bei Fehler oder Teilbefund nenne vorhandene Termine und die konkrete Einschraenkung; behaupte keinen leeren Tag."
         : "Fuehre jetzt ausschliesslich den naechsten registrierten Werkzeugschritt der ACTION_OBLIGATION_V1 aus oder berichte den bereits belegten typisierten Blocker. Kein Zukunftsversprechen und keine Meta-Ankuendigung.";
+      const reason = `${instruction} Probleme: ${issues.join(", ")}. Revision: ${runRetention.generation(key)}`;
+      revisionPromptByRun.set(key, `${FINALIZE_REVISION_PREFIX}\n\n${reason}`);
       return {
         action: "revise",
-        reason: issues.join(","),
+        reason,
         retry: {
           instruction: `${instruction} Probleme: ${issues.join(", ")}`,
           idempotencyKey: `personal-assistant-action-evidence-${key}`,
