@@ -177,3 +177,128 @@ def test_register_action_provenance_requires_selected_archive(tmp_path):
             account_namespace(snap.connection) + "-files",
             {**payload, "managed_invoice_register": False},
         )
+
+
+def browsed_archive_child(tmp_path, monkeypatch):
+    from personal_assistant.nextcloud_setup import NextcloudSetupService
+
+    store = selected(tmp_path, enabled=False)
+    service = NextcloudSetupService(store)
+    before = store.snapshot()
+    parent = next(r for r in before.connection["discovery_snapshot"]["folders"] if r["path"] == "Belege")
+    child = {
+        **parent,
+        "path": "Belege/Rechnungen",
+        "file_id": "25",
+        "href": parent["href"].rstrip("/") + "/Rechnungen/",
+    }
+    monkeypatch.setattr(service, "_transport", lambda _: None)
+    monkeypatch.setattr(
+        "personal_assistant.nextcloud_setup.discover_folders",
+        lambda *args: {
+            "path": child["path"],
+            "folders": [child],
+            "checked_at": child["checked_at"],
+        },
+    )
+    browsed = service.dispatch("folders.list", {"path": child["path"]}, actor="fixture-operator")
+    assert browsed["access_row"]["scope"]["file_id"] == "25"
+    # A new child is only an operator draft until a concrete setup saves it.
+    assert not any(
+        r["path"] == child["path"] for r in store.snapshot().connection["discovery_snapshot"]["folders"]
+    )
+    return service, before, child, browsed
+
+
+def test_setup_archive_uses_browsed_child_evidence_with_existing_parent_grant(tmp_path, monkeypatch):
+    service, before, child, browsed = browsed_archive_child(tmp_path, monkeypatch)
+    store = service.store
+    result = service.dispatch(
+        "invoices.configure",
+        {
+            "account_id": account_namespace(before.connection),
+            "expected_revision": browsed["revision"],
+            "folder": child["path"],
+            "file_id": child["file_id"],
+            "enabled": False,
+        },
+        actor="fixture-operator",
+    )
+    assert result["invoice_archive"]["state"] == "paused"
+    assert store.snapshot().policy == before.policy
+    assert any(
+        r["path"] == child["path"] for r in store.snapshot().connection["discovery_snapshot"]["folders"]
+    )
+
+
+@pytest.mark.parametrize(
+    "failure,code",
+    [
+        ("file-id", "folder-identity-changed"),
+        ("probe-failed", "rights-unverified"),
+        ("grant-removed", "scope-off"),
+        ("mkdir-denied", "operation-not-allowed"),
+        ("child-denied", "scope-off"),
+    ],
+)
+def test_browsed_invoice_selection_never_bypasses_missing_rights(tmp_path, monkeypatch, failure, code):
+    from personal_assistant.nextcloud_onboarding import OnboardingError
+
+    service, before, child, browsed = browsed_archive_child(tmp_path, monkeypatch)
+    params = {
+        "account_id": account_namespace(before.connection),
+        "expected_revision": browsed["revision"],
+        "folder": child["path"],
+        "file_id": child["file_id"],
+        "enabled": False,
+    }
+    if failure == "file-id":
+        params["file_id"] = "99"
+    elif failure == "probe-failed":
+        service.access.opening(service.store.snapshot().connection, child["path"])
+    else:
+        grants = (
+            []
+            if failure == "grant-removed"
+            else [
+                grant(
+                    scope(before.connection, "FILES", "Belege", "11"),
+                    ["read", "list", "create_file"]
+                    if failure == "mkdir-denied"
+                    else ["read", "list", "create_file", "mkdir"],
+                )
+            ]
+        )
+        if failure == "child-denied":
+            grants.append(grant(scope(before.connection, "FILES", child["path"], child["file_id"]), []))
+        update_policy(service.store, grants)
+        refreshed = service.dispatch("folders.list", {"path": child["path"]}, actor="fixture-operator")
+        params["expected_revision"] = refreshed["revision"]
+    snapshot = service.store.snapshot()
+    with pytest.raises(OnboardingError) as rejected:
+        service.dispatch("invoices.configure", params, actor="fixture-operator")
+    assert rejected.value.code == code
+    assert "Nextcloud-Anbindung konnte nicht abgeschlossen werden" not in str(rejected.value)
+    assert service.store.snapshot() == snapshot
+
+
+def test_invoice_child_measurement_from_old_revision_is_not_reused(tmp_path, monkeypatch):
+    from personal_assistant.nextcloud_onboarding import OnboardingError
+
+    service, before, child, browsed = browsed_archive_child(tmp_path, monkeypatch)
+    service.store.save(before.connection, expected_revision=browsed["revision"])
+    snapshot = service.store.snapshot()
+    with pytest.raises(OnboardingError) as rejected:
+        service.dispatch(
+            "invoices.configure",
+            {
+                "account_id": account_namespace(snapshot.connection),
+                "expected_revision": snapshot.connection["revision"],
+                "folder": child["path"],
+                "file_id": child["file_id"],
+                "enabled": False,
+            },
+            actor="fixture-operator",
+        )
+    assert rejected.value.code == "rights-unverified"
+    assert service.store.snapshot() == snapshot

@@ -925,7 +925,7 @@ class AccessEditor:
             return None
         # Only the raw own row from the authenticated PROPFIND can provide G/C/K.
         self.folders[self._folder_key(conn, path)] = raw
-        measured = self._measured(snap, [scope])
+        measured = self.measured_snapshot(snap, [scope])
         return _row(measured, scope, raw)
 
     def observe_folder(self, snap, path):
@@ -983,7 +983,8 @@ class AccessEditor:
             raise ConnectionError("nextcloud-policy-conflict")
         return current
 
-    def _measured(self, snap, scopes):
+    def measured_snapshot(self, snap, scopes):
+        """Overlay only exact account/revision-bound owner observations; never grant access."""
         conn = snap.connection
         inv = dict(conn["discovery_snapshot"])
         for scope in scopes:
@@ -1015,7 +1016,7 @@ class AccessEditor:
 
     def _plan(self, snap, params, binding):
         edits = [(access.Scope(**edit["scope"]), edit["level"]) for edit in params["edits"]]
-        measured = self._measured(snap, [s for s, _ in edits])
+        measured = self.measured_snapshot(snap, [s for s, _ in edits])
         rows, _ = _scopes(measured, {scope for scope, _ in edits})
         legacy = snap.mode == "legacy"
         if legacy:

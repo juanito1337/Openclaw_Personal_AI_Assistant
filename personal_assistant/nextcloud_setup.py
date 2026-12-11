@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from .invoice_archive import archive_status
-from .nextcloud_access import account_failure_observation, path_segments
+from .nextcloud_access import Scope, account_failure_observation, path_segments
 from .nextcloud_connection import (
     ConnectionError,
     ConnectionStore,
@@ -748,15 +748,56 @@ class NextcloudSetupService:
             raise OnboardingError("archive-account-mismatch")
         selection = {key: parameters[key] for key in ("account_id", "folder", "file_id", "enabled")}
         selection["resource_id"] = account_namespace(current) + "-files"
-        updated = {**current, "invoice_archive": selection}
-        status = archive_status(replace(snapshot, connection=updated))
+        try:
+            if not path_segments(selection["folder"]) or not isinstance(selection["file_id"], str):
+                raise ValueError("archive-binding-invalid")
+        except (ValueError, TypeError):
+            raise OnboardingError("archive-binding-invalid") from None
+        # Browsing a new child keeps its own probe as an operator draft. Carry
+        # that exact observation into this explicit archive save, while keeping
+        # the policy and inherited/most-specific grant checks unchanged.
+        scope = Scope(selection["resource_id"], "FILES", selection["folder"], selection["file_id"])
+        measured = self.access.measured_snapshot(snapshot, [scope])
+        updated = {**measured.connection, "invoice_archive": selection}
+        status = archive_status(replace(measured, connection=updated))
         # Pausing the existing selection must remain possible after rights loss.
         pausing = not parameters["enabled"] and all(
             current.get("invoice_archive", {}).get(key) == selection[key]
             for key in ("account_id", "folder", "file_id", "resource_id")
         )
         if status["state"] not in {"ready", "paused"} and not pausing:
-            raise OnboardingError(status["code"])
+            messages = {
+                "rights-unverified": (
+                    "Die Rechte für den Ablageordner oder seine übergeordnete Freigabe sind noch "
+                    "nicht bestätigt. Öffne den Ordner unter Dateien erneut und prüfe die Freigabe "
+                    "unter Zugriffe."
+                ),
+                "scope-off": (
+                    "Der Agent hat keine Freigabe für diesen Ablageordner. Prüfe den Ordner und seine "
+                    "übergeordneten Freigaben unter Zugriffe."
+                ),
+                "operation-not-allowed": (
+                    "Für die Rechnungsablage fehlen Agentenrechte. Unter Zugriffe müssen Lesen, "
+                    "Dateien erstellen und Unterordner erstellen für diesen Ordner erlaubt sein."
+                ),
+                "server-right-missing": (
+                    "Nextcloud bestätigt nicht alle benötigten Ordnerrechte. Prüfe dort Lesen, "
+                    "Dateien erstellen und Unterordner erstellen; öffne den Ordner danach unter "
+                    "Dateien erneut."
+                ),
+                "folder-identity-changed": (
+                    "Der Ordner hat sich seit der Auswahl geändert. Wähle den Ablageordner unter "
+                    "Dateien erneut aus."
+                ),
+            }
+            raise OnboardingError(
+                status["code"],
+                messages.get(
+                    status["code"],
+                    "Die Rechnungsablage konnte nicht gespeichert werden. Prüfe die Verbindung "
+                    "und wähle den Ordner erneut aus.",
+                ),
+            )
         self.store.save(updated, expected_revision=revision)
         return self.status()
 
