@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Signatur- und Attestierungsveröffentlichung wiederholt fehlgeschlagene
+  Sigstore-Aufrufe begrenzt mit Wartezeiten. Dauerfehler blockieren weiterhin
+  die Veröffentlichung; alle Signatur- und Herkunftsprüfungen bleiben erhalten.
+
 - Explizit aktivierbare Rechnungs-Mailordner Offen, Pruefen, Verarbeitet und
   Fehler mit persistenter Warteschlange und an die Originalmail gebundener
   Klassifizierung. Verarbeitet erst nach allen PDF-/Registerschritten und

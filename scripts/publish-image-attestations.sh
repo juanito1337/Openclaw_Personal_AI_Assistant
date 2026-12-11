@@ -37,9 +37,9 @@ publish_role() {
   # validiert. Cosign setzt fuer den publizierten Digest den Registry-Subject neu;
   # deshalb wird hier ausschliesslich dessen SLSA-v1-Predicate uebergeben.
   jq -e '.predicate | select(type == "object")' "$provenance" > "$predicate"
-  "$cosign" attest --yes --type slsaprovenance1 --predicate "$predicate" \
+  M7_COSIGN="$cosign" "$ROOT/scripts/cosign-retry.sh" attest --yes --type slsaprovenance1 --predicate "$predicate" \
     "$repository@$digest"
-  "$cosign" attest --yes --type spdxjson --predicate "$sbom" \
+  M7_COSIGN="$cosign" "$ROOT/scripts/cosign-retry.sh" attest --yes --type spdxjson --predicate "$sbom" \
     "$repository@$digest"
 }
 

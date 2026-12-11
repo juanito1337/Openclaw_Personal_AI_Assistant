@@ -182,9 +182,9 @@ jobs:
         env:
           REPOSITORY: ${{ steps.refs.outputs.repository }}
         run: |
-          cosign sign --yes "$REPOSITORY@${{ steps.runtime.outputs.digest }}"
-          cosign sign --yes "$REPOSITORY@${{ steps.proxy.outputs.digest }}"
-          cosign sign --yes "$REPOSITORY@${{ steps.maintenance.outputs.digest }}"
+          ./scripts/cosign-retry.sh sign --yes "$REPOSITORY@${{ steps.runtime.outputs.digest }}"
+          ./scripts/cosign-retry.sh sign --yes "$REPOSITORY@${{ steps.proxy.outputs.digest }}"
+          ./scripts/cosign-retry.sh sign --yes "$REPOSITORY@${{ steps.maintenance.outputs.digest }}"
       - name: Publish registry-native provenance and SBOM attestations
         env:
           REPOSITORY: ${{ steps.refs.outputs.repository }}
