@@ -106,6 +106,9 @@ function issues(target, value) {
   }
   if (value.results_may_be_truncated) target.append(node("p", "Die Ergebnisliste kann gekürzt sein.", "muted"));
 }
+function folderDisplayPath(path) {
+  return "/" + path.replace(/^\/+|\/+$/g, "");
+}
 function resourceText(item, { collection = false } = {}) {
   const rights = [];
   if (item.can_read === true) rights.push("lesen");
@@ -126,7 +129,8 @@ function resourceText(item, { collection = false } = {}) {
       : " · Keine Rechte aus der Einzelprüfung ausgewiesen";
   }
   if (collection && item.read_check_source === "retained") exactRights += ` · Frühere Einzelprüfung vom ${item.checked_at}`;
-  return `${item.name || item.path || item.resource_id || item.token || "Ressource"}${rights.length ? ` · ${rightsLabel}: ${rights.join(", ")}` : " · Rechte nicht bestätigt"}${access}${exactRights}`;
+  const path = !collection && typeof item.path === "string" ? ` · Pfad: ${folderDisplayPath(item.path)}` : "";
+  return `${item.name || item.path || item.resource_id || item.token || "Ressource"}${path}${rights.length ? ` · ${rightsLabel}: ${rights.join(", ")}` : " · Rechte nicht bestätigt"}${access}${exactRights}`;
 }
 const diagnosticLabels = { ok: "Erfolgreich geprüft", partial: "Teilweise geprüft", failed: "Prüfung fehlgeschlagen", empty: "Keine Sammlungen gefunden", skipped: "Noch nicht geprüft" };
 const talkDiagnosticLabels = { ...diagnosticLabels, ok: "Metadaten erfolgreich geprüft", empty: "Keine Räume gefunden", unavailable: "Talk nicht verfügbar", unsupported: "Voraussetzung fehlt" };
@@ -988,7 +992,7 @@ function renderInvoices() {
   const labels = { ready: "Konfiguriert – Prozesslauf noch separat prüfen", paused: "Pausiert", blocked: "Blockiert", unconfigured: "Noch nicht eingerichtet" };
   $("invoice-status").textContent = `${labels[archive?.state] || "Unbekannt"}. Gespeicherter Ordner: ${archive?.folder || "keiner"}.${archive?.state === "blocked" ? " Ursache: " + archive.code : ""}`;
   invoiceSelection = archive?.configured ? { folder: archive.folder, file_id: archive.file_id, account_id: current.account_id, revision: current.revision } : null;
-  $("invoice-selection").textContent = invoiceSelection ? `Auswahl: ${invoiceSelection.folder}` : "Noch kein Ordner ausgewählt.";
+  $("invoice-selection").textContent = invoiceSelection ? `Gespeicherte Auswahl: ${folderDisplayPath(invoiceSelection.folder)}` : "Noch kein Ablageordner gespeichert. Klicke auf „Ablageordner in Nextcloud auswählen“.";
   $("invoice-enabled").checked = archive?.enabled === true;
   $("invoice-save").disabled = !invoiceSelection;
   const mail = current?.invoice_runtime?.mail_folders, mailView = $("invoice-mail-folders");
@@ -1401,6 +1405,7 @@ async function browse(path) {
   showFolder = () => {
     window.clearTimeout(folderExpiryTimer);
     const target = $("folders"); target.replaceChildren(); issues(target, result);
+    target.append(node("p", `Aktueller Ordner: ${folderDisplayPath(result.path ?? path)}`));
     const own = bound ? result.selected_folder : null;
     if (own) {
       const age = evidenceTime(result.checked_at, result.diagnostics_freshness, requestedAt);
@@ -1414,7 +1419,7 @@ async function browse(path) {
         select.addEventListener("click", () => {
           if (!state.authenticated || result.account_id !== state.current?.account_id || result.revision !== state.current?.revision) return;
           invoiceSelection = { folder: own.path, file_id: accessRow.scope.file_id, account_id: result.account_id, revision: result.revision };
-          $("invoice-selection").textContent = `Auswahl: ${own.path} – noch nicht gespeichert`;
+          $("invoice-selection").textContent = `Neue Auswahl: ${folderDisplayPath(own.path)} – noch nicht gespeichert. Übernimm sie mit „Rechnungsablage speichern“.`;
           $("invoice-save").disabled = false;
           focusSetupTarget("invoices-heading");
         });
@@ -1438,6 +1443,7 @@ async function browse(path) {
   removedChoices = Math.max(removedChoices, draft.filter(([key]) => !access.edits.has(key)).length);
   message(removedChoices ? `Ordner geladen. ${removedChoices} frühere Auswahl(en) bitte erneut auswählen.` : "Ordner geladen.");
 }
+$("folders-root").addEventListener("click", () => run(() => browse("")));
 $("folder-form").addEventListener("submit", event => { event.preventDefault(); return run(() => browse($("folder-path").value)); });
 $("talk-rooms").addEventListener("change", () => { state.participantRooms = ""; $("talk-users").replaceChildren(); });
 $("participants").addEventListener("click", () => run(async () => {

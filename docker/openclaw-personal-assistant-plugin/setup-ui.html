@@ -66,25 +66,41 @@
 </div>
 <div id="panel-files" role="tabpanel" aria-labelledby="tab-files" tabindex="0" hidden>
 <p id="files-unavailable" class="muted">Verbinde zuerst OpenClaw und bestätige dein Nextcloud-Konto im Reiter „Verbindung“.</p>
-<section id="folders-section" hidden aria-labelledby="folders-heading"><h2 id="folders-heading" tabindex="-1">Ordner durchsuchen</h2><p>Ordner werden bei Bedarf geladen. Inhalte werden hier nicht heruntergeladen.</p><form id="folder-form"><label for="folder-path">Pfad im Nextcloud-Konto</label><input id="folder-path" value="" placeholder="/" maxlength="2048"><button type="submit">Ordner anzeigen</button></form><div id="folders"></div></section>
+<section id="folders-section" hidden aria-labelledby="folders-heading"><h2 id="folders-heading" tabindex="-1">Nextcloud-Ordner durchsuchen und prüfen</h2>
+<p>Beginne mit den Hauptordnern. Klicke einen Ordner an, um seine Unterordner und den geprüften Zugriff zu sehen. Bei jedem Ordner steht der vollständige Pfad innerhalb deines Nextcloud-Kontos.</p>
+<p class="muted">Hier prüfst du den Zugriff. Freigaben für den Agenten änderst du unter „Zugriffe“. Einen Rechnungsordner kannst du auswählen und anschließend unter „Rechnungen“ speichern.</p>
+<button id="folders-root" type="button">Hauptordner anzeigen</button>
+<form id="folder-form"><details><summary>Ordner über einen bekannten Pfad öffnen</summary>
+<label for="folder-path">Ordner öffnen</label><input id="folder-path" value="" placeholder="Assistent/Rechnungen" maxlength="2048" aria-describedby="folder-path-help">
+<p id="folder-path-help" class="muted">Pfad innerhalb deiner Nextcloud-Dateien, zum Beispiel Assistent/Rechnungen. Keine Serveradresse und kein Pfad auf dem PC. Ein leeres Feld öffnet die oberste Dateiebene (/).</p>
+<button type="submit">Diesen Ordner öffnen</button></details></form><div id="folders"></div></section>
 </div>
 <div id="panel-invoices" role="tabpanel" aria-labelledby="tab-invoices" tabindex="0" hidden>
 <p id="invoices-unavailable" class="muted">Verbinde zuerst OpenClaw und bestätige dein Nextcloud-Konto im Reiter „Verbindung“.</p>
 <section id="invoices-section" hidden aria-labelledby="invoices-heading">
-<h2 id="invoices-heading" tabindex="-1">Rechnungen</h2>
+<h2 id="invoices-heading" tabindex="-1">Rechnungsablage einrichten</h2>
+<p>Hier legst du fest, wo erkannte Rechnungen in Nextcloud abgelegt werden und ob die automatische Verarbeitung aktiv ist.</p>
 <div id="invoice-status" role="status"></div>
+<h3>1. Ablageordner wählen</h3>
 <p>Wähle im Ordnerbrowser den Basisordner für die Rechnungssortierung. Darunter entstehen Jahres- und Monatsordner, der Prüfungsordner und die Jahresregister. Bestehende Belege werden bei einem Wechsel nicht verschoben.</p>
 <p id="invoice-selection">Noch kein Ordner ausgewählt.</p>
-<button id="invoice-browse" class="secondary" type="button">Nextcloud-Ordner auswählen</button>
+<button id="invoice-browse" class="secondary" type="button">Ablageordner in Nextcloud auswählen</button>
+<h3>2. Verarbeitung einstellen</h3>
+<p>Beim Speichern aktiviert das Häkchen die automatische Verarbeitung für die gewählte Ablage. Ohne Häkchen wird die Ablage pausiert gespeichert.</p>
 <label class="choice"><input id="invoice-enabled" type="checkbox"> Automatische Rechnungsverarbeitung aktivieren</label>
+<h3>3. Einstellungen speichern</h3>
+<p>Erst „Rechnungsablage speichern“ übernimmt den gewählten Ordner und die Aktivierung. Die Ordnerauswahl allein speichert noch nichts.</p>
 <button id="invoice-save" type="button" disabled>Rechnungsablage speichern</button>
 <p class="muted">Die Auswahl erteilt keine zusätzlichen Dateirechte. Lesen, Dateien erstellen und Unterordner anlegen müssen für das Ziel freigegeben sein.</p>
-<h3>Bestand und Altbelege</h3>
+<details><summary>Bereits vorhandene Rechnungen prüfen und zuordnen</summary>
+<p>Dieser zusätzliche Schritt ist für Belege gedacht, die schon im Ablageordner liegen. Für die reine Ordnerauswahl ist er nicht erforderlich.</p>
 <button id="invoice-check" type="button" class="secondary">Nextcloud-Bestand prüfen</button>
 <div id="invoice-comparison" aria-live="polite">Noch kein aktueller Bestandsabgleich.</div>
 <button id="invoice-adopt" type="button" disabled>Geprüfte Altbelege diesem Archiv zuordnen</button>
 <p class="muted">Die Zuordnung übernimmt nur übereinstimmende lokale Metadaten und Registereinträge. Sie verändert keine PDF und keine Rechnungswerte. Fehlende Dateien bleiben als Abweichung sichtbar.</p>
-<h3>Prüffälle</h3>
+</details>
+<h3>Rechnungen mit Klärungsbedarf</h3>
+<p>Lade die Prüffälle, um unklare Rechnungsdaten anhand des Originalbelegs zu prüfen.</p>
 <button id="invoice-review-load" type="button" class="secondary">Prüffälle anzeigen</button>
 <div id="invoice-review" aria-live="polite">Noch keine Prüffälle geladen.</div>
 <h3>Status im Mailkonto</h3><div id="invoice-mail-folders" aria-live="polite">Mailordner-Konfiguration noch nicht geladen.</div>

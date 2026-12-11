@@ -943,6 +943,7 @@ def check_setup_diagnostics(driver: WebDriver):
     assert "Gespeichertes Prüfergebnis" in historical and "2026-10-20T09:00:00Z" in historical
     assert summary()["operations"] == ["status"]
     click("#tab-files")
+    click("#folder-form summary")
     fill("#folder-path", "Fixture")
     click("#folder-form button")
     wait("return document.getElementById('folders').textContent.includes('Lesen: bestätigt')",

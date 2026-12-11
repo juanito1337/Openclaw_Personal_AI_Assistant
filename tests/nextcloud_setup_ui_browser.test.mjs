@@ -1343,3 +1343,26 @@ test("replacement login explains temporarily unavailable access and Talk panels"
     }
   });
 });
+
+test("folder names always include their full account-relative path", async () => {
+  const current = overviewCurrent();
+  await withUi({ current, respond: operation => operation === "folders.list" ? {
+    path: "Assistent", complete: true, folders: [
+      { name: "Rechnungen", path: "Assistent/Rechnungen", can_read: true },
+      { name: "Rechnungen", path: "Privat/Rechnungen", can_read: true },
+    ],
+  } : undefined }, async ({ $, operations }) => {
+    $("folder-path").value = "alter/Ordner";
+    await $("folders-root").trigger("click");
+    assert.deepEqual(operations.at(-1), { operation: "folders.list", parameters: { path: "" } });
+    assert.match($("folders").textContent, /Rechnungen.*Pfad: \/Assistent\/Rechnungen/);
+    assert.match($("folders").textContent, /Rechnungen.*Pfad: \/Privat\/Rechnungen/);
+  });
+});
+test("invoice setup clearly identifies the saved choice and next action", async () => {
+  const current = overviewCurrent();
+  current.invoice_archive = { configured: true, state: "paused", enabled: false, folder: "Assistent/Rechnungen", file_id: "123" };
+  await withUi({ current }, async ({ $ }) => {
+    assert.match($("invoice-selection").textContent, /Gespeicherte Auswahl: \/Assistent\/Rechnungen/);
+  });
+});

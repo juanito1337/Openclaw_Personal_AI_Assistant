@@ -41,9 +41,9 @@ de7e1b41e09549518157aba118fb371b76d7be30f3c13a460a815ef21f14cc42  ./docker/openc
 a07b6b2d071d49ebdc2aa890772d80de741d66329af5c047ab74e963c1cccbc3  ./docker/openclaw-personal-assistant-plugin/runtime.js
 60cc66c9c2c3256471962f5e2ac4feaf16f5702fea589557d1b05b7d256edb3c  ./docker/openclaw-personal-assistant-plugin/setup-launch.html
 8bd65b8c7e8e12fc86363c35b1862de1479ef33678962f2e5e720d66a9c42f50  ./docker/openclaw-personal-assistant-plugin/setup-ui-auth.js
-10af33fdec70a87479d26ab1e44b40d44de65593facfed8c0562ce05a613e2e7  ./docker/openclaw-personal-assistant-plugin/setup-ui-browser.js
-9238eb8f902a8c96ea4f7df85669e829ace52ad9c45bc2400ca948f12640b7e5  ./docker/openclaw-personal-assistant-plugin/setup-ui.css
-5a4915214a360a8e7e2eda249036eee6eb381cd9fd866141bc5fbb4b40ca8050  ./docker/openclaw-personal-assistant-plugin/setup-ui.html
+186859911ff0725b1a7b9971c7a2eb29d0cfaeb8be7eb2952d24ac45d2578f6f  ./docker/openclaw-personal-assistant-plugin/setup-ui-browser.js
+c84ac1741a20c879dd7a76e4203e814be6edc80223fd746363ab7f2dc432af47  ./docker/openclaw-personal-assistant-plugin/setup-ui.css
+b2aa9dfdbddba36676bcd2ffe3f44adf72aba59ecd12fbd02976e2f37a65f243  ./docker/openclaw-personal-assistant-plugin/setup-ui.html
 235d6f0d210e1414c9a21d920c8cedf4a2d916b29c3f1e1f98a300fcaff69341  ./docker/openclaw-personal-assistant-plugin/setup-ui.js
 91911765c39e2939b482680f656ee717bb728489465a5fdce01da6bf4e4abd0a  ./docker/openclaw-plugins/contract.json
 f862574edfa93a0d4c20a6e91d21f8ede3057fb872d680195ca0fff067705ee6  ./docker/openclaw-plugins/package-lock.json
@@ -134,7 +134,7 @@ fc6f8ba87557d5dce43a0f837a424f5451aa3d8d066d1fe1cde0593d72aa4c6e  ./docs/MONITOR
 b90c5fb638427af1ecf6df9ac23a8798c3e37ff552e6083fbdedb04ea083b66a  ./docs/NEXTCLOUD_ACCESS_ROADMAP.md
 7cd1646e6523b74bd425980f1a90f2f2b2c9eac668cb3c90f60538d0598c51fa  ./docs/NEXTCLOUD_FOUNDATION_VALIDATION.md
 0f4e70b34708f618aa58535932c35b6912e634c0ef65303395a7bd1c456453e0  ./docs/NEXTCLOUD_REUSE_COMPARISON.md
-a03690534c66526317714da2ccd104c29f05f55039d4e0e82fa3821253741ef2  ./docs/NEXTCLOUD_SETUP_UI.md
+49a04214b355f722396b428dcd78eecb1a88a3984477b08d0f985c351b5dcd90  ./docs/NEXTCLOUD_SETUP_UI.md
 e246a08dec2174c1594f0c5997467b2c61f54ee8bb2eb7755e6c4bfc4ecbd14a  ./docs/OLLAMA_JSON_RECOVERY.md
 3cf4b27e20ba4bba7fd0225881b6e97057019d8deed8ba099a7282cf917dad56  ./docs/OLLAMA_PRIORITY.md
 48e4fa6417fb7ea7c0200c28299d37e620f2637d8e1ab812b44bef76db255bbd  ./docs/PERFORMANCE_TELEMETRY.md
@@ -548,7 +548,7 @@ b9bf21cb78c40d5919a11e9a1db5de822e5da7116d46a12edc6a4b3c40756496  ./scripts/chec
 6d3d4abff5e3f5f4a5ef77428dc3dc62fab70beecf653d1a40535fd198c871e8  ./scripts/check-m15-integration.sh
 715ff950464d323cf05f4a0b7cac9d5fd4e116966eed818e14f56f75cadf3631  ./scripts/check-m8-integration.sh
 123e6644ccdc32dad0bcf72dc74fb5c9b70780366791445267115ce18b1ca3b0  ./scripts/check-mypy.py
-2f89d21e69d2de81136a6b880ee808272fba08aa5a4bf7a0ef185557a7ac2040  ./scripts/check-nextcloud-setup-browser.py
+166ae8317e31d96005463274b8acce9cf025d113e928625daca6d3cd691d62b5  ./scripts/check-nextcloud-setup-browser.py
 d6696e5c18c7739bf6e5f08ca7796bc4b8e0a0ee1fc17b692fb7391b063c5a45  ./scripts/check-repo.sh
 1cdce82d23edb4ea231a713ac7cee6bdee8fafb5a5631af8102b50383bc3bf73  ./scripts/check-reproducible-images.sh
 fc3f18b6fedfda9b23f9fc2a500dbfa4c07c5ff758c53b774e98ad0c7c3cd5be  ./scripts/check-risk-coverage.py
@@ -631,7 +631,7 @@ e762dfaa556230e9f436b8c3433ddc550bc9b073400c66eb5b81d014fd350191  ./tests/integr
 0b840556cb005672678b54c67ddd0879f7cbddb6b8727f1ce06c9a9f4dcb163f  ./tests/integration/m8/writer_probe.py
 47577946a92d066d3634680b715bd6b6f6c3399f16673fdbbd7c3ec6cabe0e5a  ./tests/mypy-baseline.json
 781d9870a10b144ee2b004cdc42718b312bf455538e8ec06905755a86a43f635  ./tests/nextcloud_setup_ui.test.mjs
-b210600cb9cd396f4e2e2b0d3d5a4a2ce37ad3bbe726350f279aa46eb1b7d710  ./tests/nextcloud_setup_ui_browser.test.mjs
+72885d6b5e080fda4892798dd14f94fda6bfe3a27a760171403f3f6d5797f904  ./tests/nextcloud_setup_ui_browser.test.mjs
 d701886a906684c6d1d73f3b79dec0ccd7aba3bd4ea03104f7900d6370aada1a  ./tests/ruff-baseline.json
 806a719d1c35c297cd5cdc15ae85a22ef13d24c85f6824ad09b98e263b5f6608  ./tests/test-baseline.json
 2d54571dbc74ad41bae36f9d2fa696ed84e215c9a42289dc9ec2ca0ac55c8df6  ./tests/test_action_completion_m15.py

@@ -57,6 +57,24 @@ Pfeiltasten wechseln zwischen Reitern, Pos1/Ende zum ersten/letzten Reiter.
 Bei der Rechnungsordnerwahl öffnet sich **Dateien**; nach der Auswahl geht es
 zurück zu **Rechnungen**, wo der Ordner ausdrücklich gespeichert wird.
 
+### Ordner finden und Rechnungsablage auswählen
+
+Unter **Dateien** öffnet **Hauptordner anzeigen** die oberste Dateiebene.
+Ein Klick auf einen Ordner lädt dessen Unterordner. Die Anzeige nennt den
+aktuellen Ordner und bei jedem Eintrag den vollständigen Pfad innerhalb des
+Nextcloud-Kontos, etwa `/Assistent/Rechnungen`. Gleichnamige Ordner bleiben so
+unterscheidbar. Unterordner werden erst beim Öffnen geladen.
+
+**Ordner über einen bekannten Pfad öffnen** ist eine optionale Abkürzung.
+Das Feld erwartet `Assistent/Rechnungen`, keine Serveradresse oder lokale
+Dateiadresse. Ein leeres Feld bezeichnet die oberste Dateiebene.
+
+Unter **Rechnungen** führt die Einrichtung durch drei Schritte: Ablageordner
+wählen, Verarbeitung einstellen und Einstellungen speichern. Eine neue Auswahl
+ist ausdrücklich als ungespeichert markiert. Erst **Rechnungsablage speichern**
+übernimmt Ordner und Aktivierung. Ohne Aktivierung wird pausiert gespeichert.
+Die zusätzliche Prüfung und Zuordnung schon vorhandener Belege ist eingeklappt.
+
 ## Die erste Ansicht lesen
 
 Nach **Mit OpenClaw verbinden** zeigt **Übersicht** die Statuskarten. Im Reiter
