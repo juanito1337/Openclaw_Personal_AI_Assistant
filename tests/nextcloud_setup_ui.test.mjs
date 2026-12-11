@@ -466,3 +466,13 @@ test('invoice correction uses signed closed parameters and fixed argv', async ()
   assert.deepEqual(calls[0].argv.slice(0,4),['invoices','correct','--hash='+parameters.attachment_hash,'--expected-record-sha256='+parameters.expected_record_sha256]);
   assert.ok(calls[0].argv.includes('--number=$(never-execute)'));
 });
+
+test('invoice mailbox configuration is visible even before archive selection without claiming remote verification', async () => {
+  const mail_folders = {enabled: true, folders: {open:'Agent/Rechnungen/Offen', review:'Agent/Rechnungen/Pruefen', processed:'Agent/Rechnungen/Verarbeitet', error:'Agent/Rechnungen/Fehler'}, remote_state_verified:false};
+  const api = registration(async () => savedConnection(), {
+    invoiceRuntimeExecute: async () => ({returncode:1, stdout:JSON.stringify({mail_folders}), stdout_truncated:false})
+  });
+  const result = await dispatch(api);
+  assert.deepEqual(result[1].invoice_runtime.mail_folders, mail_folders);
+  assert.equal(result[1].invoice_runtime.state, 'unknown');
+});

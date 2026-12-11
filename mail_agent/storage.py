@@ -25,6 +25,7 @@ SCHEMA_VERSION = 6
 
 
 FINAL_STATUSES = {
+    "invoice-processed",
     "spam",
     "routine",
     "forwarded",

@@ -209,7 +209,8 @@ def test_bound_duplicate_never_backfills_local_metadata_before_register(tmp_path
     manager = object.__new__(InvoiceManager)
     manager.config = SimpleNamespace(
         invoices=SimpleNamespace(
-            register_enabled=True, require_routine=False, min_confidence=0.9, max_pdf_bytes=1000
+            register_enabled=True, require_routine=False, min_confidence=0.9, max_pdf_bytes=1000,
+            mail_folders_enabled=False,
         ),
         thresholds=SimpleNamespace(routine=0.9),
     )

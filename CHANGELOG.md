@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Explizit aktivierbare Rechnungs-Mailordner Offen, Pruefen, Verarbeitet und
+  Fehler mit persistenter Warteschlange und an die Originalmail gebundener
+  Klassifizierung. Verarbeitet erst nach allen PDF-/Registerschritten und
+  bestaetigten Metadaten; bekannte Archivdateien werden erneut hashgeprueft.
+  Der Setup-Tab zeigt Zuordnung und Aktivierungsstand. Keine Bestandsmigration.
+
 - Erforderliche Agentenfreigaben sind direkt in Nextcloud Talk moeglich:
   konkrete Aktionsvorschau, Freigeben/Ablehnen mit einmaliger Kennung,
   Absender-/Raum-/Argumentbindung und weiterhin aktuelle Ressourcenrechte.

@@ -88,6 +88,7 @@ TOOL_ORDER: tuple[str, ...] = (
     "mail.folders.plan",
     "mail.folders.apply",
     "mail.folders.activate-relevant",
+    "mail.folders.activate-invoices",
     "mail.index.capabilities",
     "mail.index.status",
     "mail.index.doctor",

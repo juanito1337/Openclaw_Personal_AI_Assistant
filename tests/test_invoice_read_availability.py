@@ -10,7 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from mail_agent.cli import _handle_invoices, build_parser
-from mail_agent.config import InvoiceConfig
+from mail_agent.config import FolderConfig, InvoiceConfig
 from mail_agent.storage import Storage
 from personal_assistant.agent_tool_orchestration import guard_claims, route_intent
 from personal_assistant.nextcloud_connection import apply_tool_connection
@@ -40,7 +40,7 @@ def managed_settings(tmp_path: Path, *, readable: bool = True, user: str = "assi
 def test_managed_account_preserves_local_reads_without_retargeting_archive(tmp_path, readable, user):
     settings = managed_settings(tmp_path, readable=readable, user=user)
     ids = {tool.id for tool in build_tool_registry(settings) if "invoice" in tool.id}
-    assert ids == LOCAL_READS
+    assert ids == LOCAL_READS | {"mail.folders.activate-invoices"}
     assert not settings.mail.invoices.enabled
     assert settings.mail.invoices.resource_id == "legacy-invoices"
     assert settings.mail.invoices.folder == "Selected/Invoices"
@@ -48,7 +48,8 @@ def test_managed_account_preserves_local_reads_without_retargeting_archive(tmp_p
 
 def test_disabled_legacy_workflow_keeps_local_diagnostics_available(tmp_path):
     settings = ToolSettings(path=tmp_path / "unused-tools.toml")
-    assert {tool.id for tool in build_tool_registry(settings) if "invoice" in tool.id} == LOCAL_READS
+    ids = {tool.id for tool in build_tool_registry(settings) if "invoice" in tool.id}
+    assert ids == LOCAL_READS | {"mail.folders.activate-invoices"}
 
 
 @pytest.fixture
@@ -70,7 +71,9 @@ def run_read(command, database, settings, capsys, *, ocr_ok=True, limit=None):
     args = build_parser().parse_args([
         "invoices", command, *(["--limit", str(limit)] if limit is not None else []),
     ])
-    config = SimpleNamespace(runtime=SimpleNamespace(database=database), invoices=InvoiceConfig())
+    config = SimpleNamespace(
+        runtime=SimpleNamespace(database=database), invoices=InvoiceConfig(), folders=FolderConfig()
+    )
     with (
         patch("mail_agent.cli.load_tool_settings", return_value=settings),
         patch("mail_agent.cli.InvoiceExtractor.doctor", return_value={"ok": ocr_ok}),

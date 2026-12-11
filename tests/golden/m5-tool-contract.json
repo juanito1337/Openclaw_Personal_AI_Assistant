@@ -688,6 +688,14 @@
     "approval": "explicit-user-configure-and-create-relevant-folder"
   },
   {
+    "id": "mail.folders.activate-invoices",
+    "description": "Vier Rechnungs-Mailordner create-only anlegen, remote pruefen und Statuszuordnung aktivieren; keine Bestandsmails verschieben",
+    "command": "./scripts/assistant.sh mail folders activate-invoices --yes",
+    "mode": "write",
+    "writes_external_data": true,
+    "approval": "explicit-user-configure-and-create-invoice-folders"
+  },
+  {
     "id": "mail.index.capabilities",
     "description": "Nativen IMAP-Inventurconnector strikt read-only und ohne Inhaltsausgabe auf UID-, Snapshot-, TLS- und Deltafaehigkeiten pruefen",
     "command": "./scripts/assistant.sh mail index capabilities --no-raw-probe",

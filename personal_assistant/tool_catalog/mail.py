@@ -100,6 +100,18 @@ TOOLS: tuple[ToolDefinition, ...] = (
         test_anchor="tests/test_mail_review_m9.py",
     ),
     define(
+        id="mail.folders.activate-invoices",
+        domain="mail",
+        description="Vier Rechnungs-Mailordner create-only anlegen, remote pruefen und Statuszuordnung aktivieren; keine Bestandsmails verschieben",
+        command="./scripts/assistant.sh mail folders activate-invoices --yes",
+        mode="write",
+        writes_external_data=True,
+        approval="explicit-user-configure-and-create-invoice-folders",
+        availability="always",
+        documentation_anchor="skills/personal-assistant/references/mail.md",
+        test_anchor="tests/test_invoice_mail_status.py",
+    ),
+    define(
         id="mail.folders.activate-relevant",
         domain="mail",
         description="Genau einen Relevant-Zielordner unter dem bestehenden Agent-Wurzelordner konfigurieren und nach ausdruecklicher Freigabe create-only anlegen; keine Mails verschieben",

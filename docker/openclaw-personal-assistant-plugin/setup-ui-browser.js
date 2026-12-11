@@ -943,6 +943,14 @@ function renderInvoices() {
   $("invoice-selection").textContent = invoiceSelection ? `Auswahl: ${invoiceSelection.folder}` : "Noch kein Ordner ausgewählt.";
   $("invoice-enabled").checked = archive?.enabled === true;
   $("invoice-save").disabled = !invoiceSelection;
+  const mail = current?.invoice_runtime?.mail_folders, mailView = $("invoice-mail-folders");
+  mailView.replaceChildren();
+  if (!mail) mailView.textContent = "Mailordner-Konfiguration aktuell nicht verfügbar.";
+  else {
+    mailView.append(node("p", mail.enabled ? "Statuszuordnung aktiviert. Ordnerbestand und laufende Verarbeitung separat prüfen." : "Statuszuordnung noch nicht aktiviert. Die Einrichtung erfolgt durch den Administrator."));
+    for (const [key,label] of [["open","Offen"],["review","Pruefen"],["processed","Verarbeitet"],["error","Fehler"]])
+      mailView.append(node("p", `${label}: ${mail.folders[key]}`));
+  }
   renderInvoiceComparison();
   renderInvoiceReview();
   renderInvoiceProcess();

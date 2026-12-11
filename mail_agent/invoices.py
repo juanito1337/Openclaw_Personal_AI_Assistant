@@ -243,7 +243,11 @@ class InvoiceManager:
             existing = self.storage.get_invoice(attachment.sha256)
             if existing and str(existing["status"] or "") in {"uploaded", "duplicate"}:
                 metadata: InvoiceMetadata | None = None
-                self.observation.stage("pdf", "skipped", "local-duplicate-not-live-verified")
+                verification = self._verify_mail_archive(
+                    str(existing["nextcloud_path"]), attachment.sha256
+                )
+                if verification is not None:
+                    return verification
                 if not str(existing["extraction_status"] or "") and not self.storage.invoice_archive_id:
                     self.observation.stage("extraction", "running")
                     metadata = self.extractor.extract(
@@ -329,6 +333,9 @@ class InvoiceManager:
                     metadata_review_required.append(remote_path)
                 continue
 
+            verification = self._verify_mail_archive(remote_path, attachment.sha256)
+            if verification is not None:
+                return verification
             status = "duplicate" if result.status == "invoice-duplicate" else "uploaded"
             if not self.dry_run:
                 self.storage.record_invoice(
@@ -365,7 +372,14 @@ class InvoiceManager:
                     detail += "; Rechnungsdatum muss geprueft werden"
                 elif metadata_review_required:
                     detail += "; Zusatzdaten werden mit Status Pruefen registriert"
-                return OperationResult(True, "would-archive-invoice", detail, destination=destination, path=", ".join(paths))
+                preview_status = "would-archive-invoice"
+                if self.config.invoices.mail_folders_enabled and (
+                    date_review_required or metadata_review_required
+                ):
+                    preview_status = "would-archive-invoice-review"
+                return OperationResult(
+                    True, preview_status, detail, destination=destination, path=", ".join(paths)
+                )
             detail = f"{len(uploaded)} Rechnungs-PDF(s) ueber ActionPlan in Nextcloud archiviert"
             if duplicates:
                 detail += f"; {len(duplicates)} bereits vorhanden"
@@ -386,6 +400,25 @@ class InvoiceManager:
             detail += "; Jahres-CSV enthaelt noch unvollstaendige Zusatzdaten"
             return OperationResult(True, "invoice-duplicate-metadata-review", detail, destination=destination, path=", ".join(paths))
         return OperationResult(True, "invoice-duplicate", detail, destination=destination, path=", ".join(paths))
+
+    def _verify_mail_archive(self, remote_path: str, expected_hash: str) -> OperationResult | None:
+        if not self.config.invoices.mail_folders_enabled or self.dry_run:
+            return None
+        import hashlib
+
+        try:
+            archived = self.bridge.read_invoice_pdf(
+                remote_path=remote_path, allowed_folder=self.settings.folder,
+                resource_id=self.settings.resource_id,
+            )
+            if hashlib.sha256(archived).hexdigest() != expected_hash:
+                raise ValueError("archive-hash-mismatch")
+        except Exception:
+            self.observation.stage("pdf", "failed", "invoice-archive-verification-failed")
+            return OperationResult(False, "invoice-archive-verification-failed",
+                                   "Archivdatei konnte nicht unveraendert bestaetigt werden")
+        self.observation.stage("pdf", "success", "remote-pdf-verified")
+        return None
 
     def _sync_register(self, year: int) -> OperationResult:
         observation = getattr(self, "observation", None)

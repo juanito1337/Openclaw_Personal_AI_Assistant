@@ -544,3 +544,26 @@ reported as uncertainty; it never permits a definitive negative mailbox claim.
 Provider spam is quarantine, not a second normal inbox. Rescue only clear relevant
 mail, appointments, uncertain cases or unambiguous invoice PDFs; never empty or
 delete the folder automatically.
+
+## Rechnungsstatus im Mailkonto
+
+`mail folders plan` exposes `invoice_mail`: saved activation and the four fixed
+paths below the existing Agent root. `mail folders activate-invoices --yes`
+is the explicit administrator setup: create-only folder creation, remote
+read-back, then publish `invoices.mail_folders_enabled=true` under the mail-owner
+lock. It does not move existing mail or enable the separate Nextcloud archive.
+A partial creation can leave empty folders remotely but must not activate new
+routing. Productive validation must be renewed after changing the setting.
+
+New confidently classified invoice mail first goes to `Rechnungen/Offen`.
+The worker loads and scans its current locator on the next batch; a saved raw
+hash binds the classification across the move. Paused/unconfigured archiving
+keeps the message open. `Rechnungen/Pruefen` means selection or metadata needs
+review; `Rechnungen/Fehler` means an attempted processing step failed.
+`Rechnungen/Verarbeitet` requires all selected invoice PDFs and annual register
+updates to succeed with confirmed metadata; local duplicate PDFs are re-read
+and hash-checked remotely. It never means paid. Malware remains in the existing
+security quarantine. No automatic replay from review/error, no historical bulk
+migration. A retry of a failed final move never repeats extraction/upload.
+The Setup view reports configuration, not verified remote folder existence or
+proof that a specific message was processed.

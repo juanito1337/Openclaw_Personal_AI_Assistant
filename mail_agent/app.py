@@ -256,8 +256,14 @@ class MailAgent:
             raise RuntimeBudgetExceeded("Laufzeitbudget vor dem naechsten Arbeitsschritt erschoepft")
 
     def _required_folders(self) -> list[str]:
+        from .invoice_mail_status import invoice_folders
+
+        invoice_targets = (
+            list(invoice_folders(self.config).values()) if self.config.invoices.mail_folders_enabled else []
+        )
         return list(dict.fromkeys([
             *self.config.folders.all(),
+            *invoice_targets,
             *self.learning_folders.active_folders(),
         ]))
 
@@ -269,11 +275,14 @@ class MailAgent:
         existing = {folder.casefold() for folder in folders}
         configured = self._required_folders()
         missing = [folder for folder in configured if folder.casefold() not in existing]
+        from .invoice_mail_status import mail_folder_status
+
         activation_required = not bool(self.config.folders.relevant.strip())
         return {
             "ok": not error and not activation_required,
             "read_only": True,
             "configured": configured,
+            "invoice_mail": mail_folder_status(self.config),
             "missing": missing,
             "folder_error": error,
             "relevant_folder": self.config.folders.relevant,
@@ -338,6 +347,10 @@ class MailAgent:
     def _process_batch(self, limit: int) -> RunSummary:
         summary = RunSummary()
         try:
+            if self.config.invoices.mail_folders_enabled:
+                from .invoice_mail_status import process_queue
+
+                process_queue(self, summary, max(1, limit // 2))
             self._process_feedback(summary, limit=limit)
             if summary.errors:
                 return summary
@@ -513,6 +526,7 @@ class MailAgent:
         batches = 0
         stop_reason = ""
         inbox_remaining: bool | None = None
+        invoice_remaining: bool | None = None
         self.classifier.reset_metrics()
         work_deadline = started + max_runtime_seconds - shutdown_reserve_seconds
         deadline_setter = getattr(self.classifier, "set_runtime_deadline", None)
@@ -585,9 +599,24 @@ class MailAgent:
                     stop_reason = "status-error"
                     break
                 inbox_remaining = bool(envelopes)
+                invoice_remaining = False
+                if getattr(getattr(self.config, "invoices", None), "mail_folders_enabled", False):
+                    from .invoice_mail_status import invoice_folders
+
+                    queued, queue_error = self.himalaya.list_envelopes(
+                        invoice_folders(self.config)["open"], limit=1
+                    )
+                    if queue_error:
+                        summary.errors.append("Rechnungswarteschlange konnte nicht geprueft werden")
+                        stop_reason = "status-error"
+                        break
+                    invoice_remaining = bool(queued)
+                    if invoice_remaining and not self.invoices.settings.enabled and not inbox_remaining:
+                        stop_reason = "invoice-queue-paused"
+                        break
 
                 if batch.processed == 0:
-                    if inbox_remaining:
+                    if inbox_remaining or invoice_remaining:
                         summary.errors.append(
                             "Drain-Modus hat keinen Fortschritt erzielt, obwohl noch Mails in der INBOX liegen."
                         )
@@ -598,7 +627,7 @@ class MailAgent:
 
                 # If fewer than one full batch was consumed and the inbox is now
                 # empty, all correction folders were also exhausted in this cycle.
-                if not inbox_remaining and batch.processed < current_limit:
+                if not inbox_remaining and not invoice_remaining and batch.processed < current_limit:
                     stop_reason = "queue-empty"
                     break
 
@@ -631,6 +660,7 @@ class MailAgent:
                 "elapsed_seconds": round(elapsed, 3),
                 "stop_reason": stop_reason,
                 "inbox_remaining": inbox_remaining,
+                "invoice_remaining": invoice_remaining,
             }
             self._refresh_search_projection(summary)
             self._finish_bounded_run(summary, started + max_runtime_seconds if self.dry_run else None)
@@ -889,6 +919,12 @@ class MailAgent:
             return self._route(message, classification, source_folder)
 
         if classification.category == "routine":
+            if self.config.invoices.mail_folders_enabled:
+                from .invoice_mail_status import stage_invoice
+
+                staged = stage_invoice(self, message, classification, source_folder)
+                if staged is not None:
+                    return staged
             invoice_result = self.invoices.process(message, classification)
             if invoice_result.status == "invoice-review-required":
                 if self.dry_run:
@@ -1171,6 +1207,12 @@ class MailAgent:
                     threshold=thresholds.routine,
                 )
                 return self._move(message, source_folder, destination, "review")
+            if self.config.invoices.mail_folders_enabled:
+                from .invoice_mail_status import stage_invoice
+
+                staged = stage_invoice(self, message, classification, source_folder)
+                if staged is not None:
+                    return staged
             invoice_result = self.invoices.process(message, classification)
             if invoice_result.status == "invoice-review-required":
                 self.storage.record_review(
@@ -1491,6 +1533,12 @@ class MailAgent:
             self.config.folders.appointment_review: "appointment-review",
             self.config.folders.error: "error",
         }
+        if self.config.invoices.mail_folders_enabled:
+            from .invoice_mail_status import invoice_folders
+
+            folders = invoice_folders(self.config)
+            mapping.update({folders['open']: 'invoice-open', folders['processed']: 'invoice-processed',
+                            folders['review']: 'review', folders['error']: 'error'})
         return mapping.get(destination, "review")
 
     def _retry_pending_move(self, message: ParsedMessage, source: str, existing: Any) -> OperationResult | None:
@@ -1512,6 +1560,12 @@ class MailAgent:
         )
 
     def _dry_route(self, message: ParsedMessage, classification: Classification) -> OperationResult:
+        if self.config.invoices.mail_folders_enabled:
+            from .invoice_mail_status import stage_invoice
+
+            staged = stage_invoice(self, message, classification, message.source_folder)
+            if staged is not None:
+                return staged
         thresholds = self.config.thresholds
         detail = f"Wuerde als {classification.category} behandeln"
         order_result = self._process_order_event(message, classification)

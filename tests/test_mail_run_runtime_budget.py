@@ -42,6 +42,7 @@ def run_fixture(
     command='run',
 ):
     config = SimpleNamespace(
+        invoices=SimpleNamespace(mail_folders_enabled=False),
         path=tmp_path / 'config.toml',
         mailbox=SimpleNamespace(source_folder='INBOX'),
         nextcloud=SimpleNamespace(enabled=False),

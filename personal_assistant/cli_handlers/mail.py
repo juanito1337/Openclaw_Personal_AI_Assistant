@@ -108,7 +108,7 @@ def run_external(args: argparse.Namespace, *, initial=None) -> int:
         command += ["folders", args.folders_command]
         if args.folders_command == "activate-relevant":
             command += ["--relevant", args.relevant]
-        if args.folders_command in {"apply", "activate-relevant"} and args.yes:
+        if args.folders_command in {"apply", "activate-relevant", "activate-invoices"} and args.yes:
             command.append("--yes")
     elif args.mail_command == "index":
         command += ["index", args.index_command]

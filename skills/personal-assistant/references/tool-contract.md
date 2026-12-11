@@ -125,6 +125,7 @@ den fuehrenden Launcher durch `/opt/openclaw-agent/scripts/assistant.sh` ersetze
 | `mail.folders.plan` | `read` | nein | `none` | `always` | `./scripts/assistant.sh mail folders plan` | `tests/test_mail_review_m9.py` |
 | `mail.folders.apply` | `write` | ja | `explicit-user-create-configured-mail-folders` | `always` | `./scripts/assistant.sh mail folders apply --yes` | `tests/test_mail_review_m9.py` |
 | `mail.folders.activate-relevant` | `write` | ja | `explicit-user-configure-and-create-relevant-folder` | `always` | `./scripts/assistant.sh mail folders activate-relevant --relevant "Agent/Relevant" --yes` | `tests/test_mail_review_m9.py` |
+| `mail.folders.activate-invoices` | `write` | ja | `explicit-user-configure-and-create-invoice-folders` | `always` | `./scripts/assistant.sh mail folders activate-invoices --yes` | `tests/test_invoice_mail_status.py` |
 | `mail.index.capabilities` | `read` | nein | `none` | `always` | `./scripts/assistant.sh mail index capabilities --no-raw-probe` | `tests/test_imap_inventory_m120.py` |
 | `mail.index.status` | `read` | nein | `none` | `always` | `./scripts/assistant.sh mail index status` | `tests/test_mail_hybrid_search_m117.py` |
 | `mail.index.doctor` | `read` | nein | `none` | `always` | `./scripts/assistant.sh mail index doctor` | `tests/test_mail_hybrid_search_m117.py` |

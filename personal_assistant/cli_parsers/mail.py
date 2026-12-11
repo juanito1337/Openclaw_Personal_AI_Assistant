@@ -191,6 +191,10 @@ def add_commands(sub: Any) -> None:
     )
     folders_sub = mail_folders.add_subparsers(dest="folders_command", required=True)
     folders_sub.add_parser("plan", help="Fehlende konfigurierte Ordner read-only anzeigen")
+    folders_invoice = folders_sub.add_parser(
+        "activate-invoices", help="Rechnungsordner explizit anlegen und Statuszuordnung aktivieren"
+    )
+    folders_invoice.add_argument("--yes", action="store_true")
     folders_apply = folders_sub.add_parser("apply", help="Fehlende konfigurierte Ordner anlegen")
     folders_apply.add_argument("--yes", action="store_true")
     folders_activate = folders_sub.add_parser(

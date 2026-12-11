@@ -436,3 +436,13 @@ Weg. Die schreibfreie Reprocessing-Vorschau bleibt verfuegbar.
 Bereits zugeordnete Altbelege ohne Extraktionsstatus werden bei einem erneuten
 Maileingang nicht automatisch umgeschrieben. Sie bleiben zur geprueften Korrektur
 im Setup sichtbar; die Automatik darf vorhandene Registerwerte nicht entwerten.
+
+### Rechnungsstatus im Mailkonto
+
+Der Rechnungsbereich zeigt unter „Status im Mailkonto“ die vier gespeicherten
+Zielordner und die Aktivierung der Statuszuordnung. „Verarbeitet“ bedeutet
+vollständige PDF-/Registerverarbeitung mit bestätigten Metadaten, nicht bezahlt.
+Die Anzeige ist eine lokale Konfigurationsauskunft, keine Live-Ordnerprüfung.
+Der Administrator richtet die Ordner über `mail folders activate-invoices --yes`
+ein; der Gateway erhält dafür keine schreibbaren Konfigurationsmounts.
+Die Aktivierung der Mailzuordnung erteilt keine Nextcloud-Archivfreigabe.

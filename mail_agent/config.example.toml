@@ -110,6 +110,8 @@ contact_cache_ttl_seconds = 3600
 contact_cache_file = "mail_agent/data/nextcloud_contacts_cache.json"
 
 [invoices]
+# Erst nach expliziter Ordneranlage aktivieren: mail folders activate-invoices --yes
+mail_folders_enabled = false
 enabled = false
 require_routine = true
 min_confidence = 0.90

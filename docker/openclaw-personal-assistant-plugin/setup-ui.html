@@ -66,6 +66,8 @@
 <h3>Prüffälle</h3>
 <button id="invoice-review-load" type="button" class="secondary">Prüffälle anzeigen</button>
 <div id="invoice-review" aria-live="polite">Noch keine Prüffälle geladen.</div>
+<h3>Status im Mailkonto</h3><div id="invoice-mail-folders" aria-live="polite">Mailordner-Konfiguration noch nicht geladen.</div>
+<p class="muted">Offen: wartet auf Ablage. Pruefen: Belegdaten oder Zuordnung unklar. Verarbeitet: alle erkannten Rechnungs-PDFs und Register vollständig verarbeitet; dies bedeutet nicht bezahlt. Fehler: Verarbeitung fehlgeschlagen. Bestehende Mails werden nicht rückwirkend umsortiert.</p>
 <h3>Verarbeitung</h3><div id="invoice-process" aria-live="polite">Noch keine aktuelle Prozessbeobachtung vorhanden.</div>
 </section>
 <section id="folders-section" hidden aria-labelledby="folders-heading"><h2 id="folders-heading" tabindex="-1">Ordner durchsuchen</h2><p>Ordner werden bei Bedarf geladen. Inhalte werden hier nicht heruntergeladen.</p><form id="folder-form"><label for="folder-path">Pfad im Nextcloud-Konto</label><input id="folder-path" value="" placeholder="/" maxlength="2048"><button type="submit">Ordner anzeigen</button></form><div id="folders"></div></section>

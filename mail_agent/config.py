@@ -181,6 +181,7 @@ class NextcloudConfig:
 
 @dataclass(slots=True)
 class InvoiceConfig:
+    mail_folders_enabled: bool = False
     enabled: bool = False
     require_routine: bool = True
     min_confidence: float = 0.90

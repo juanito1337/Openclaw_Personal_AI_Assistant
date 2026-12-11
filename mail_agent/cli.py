@@ -144,6 +144,10 @@ def build_parser() -> argparse.ArgumentParser:
     folders = sub.add_parser("folders", help="Konfigurierte Mailordner planen oder explizit anlegen")
     folders_sub = folders.add_subparsers(dest="folders_command", required=True)
     folders_sub.add_parser("plan", help="Fehlende konfigurierte Ordner read-only anzeigen")
+    folders_invoice = folders_sub.add_parser(
+        "activate-invoices", help="Rechnungsordner explizit anlegen und Statuszuordnung aktivieren"
+    )
+    folders_invoice.add_argument("--yes", action="store_true")
     folders_apply = folders_sub.add_parser("apply", help="Fehlende konfigurierte Ordner anlegen")
     folders_apply.add_argument("--yes", action="store_true")
     folders_activate = folders_sub.add_parser(
@@ -1214,7 +1218,10 @@ def _handle_invoices(args: argparse.Namespace, config: Config) -> int:
                 invoice_tool.folder,
                 archive_id=storage.invoice_archive_id,
             )
+            from .invoice_mail_status import mail_folder_status
+
             payload = {
+                "mail_folders": mail_folder_status(config),
                 "process": process_status,
                 "archive_identity": storage.invoice_archive_id,
                 "legacy_unbound_records": storage.connection.execute(
@@ -1952,6 +1959,22 @@ def main(argv: list[str] | None = None) -> int:
             if args.folders_command == "plan":
                 print(json.dumps(plan, indent=2, ensure_ascii=False))
                 return 0 if plan.get("ok") else 1
+            if args.folders_command == "activate-invoices":
+                if not args.yes:
+                    print(json.dumps({"ok": False, "error": "Explizite Freigabe mit --yes fehlt"}))
+                    return 2
+                from .invoice_mail_status import activate_folders
+
+                try:
+                    with ProcessLock(config.runtime.lock_file):
+                        payload = activate_folders(agent)
+                        if payload.get("ok"):
+                            invalidate_dry_run(agent.config, "Rechnungs-Mailordner aktiviert")
+                except (ProcessLockError, ValueError, RuntimeError, OSError) as exc:
+                    print(json.dumps({"ok": False, "error": str(exc)}))
+                    return 2
+                print(json.dumps(payload, indent=2, ensure_ascii=False))
+                return 0 if payload["ok"] else 1
             if args.folders_command == "activate-relevant":
                 if not args.yes:
                     print(

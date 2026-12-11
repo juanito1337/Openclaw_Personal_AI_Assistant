@@ -298,7 +298,6 @@ const INVOICE_STAGES = ["incoming", "antivirus", "extraction", "validation", "pd
 const INVOICE_STATES = new Set(["unknown", "running", "success", "review", "failed", "skipped"]);
 async function readInvoiceRuntime(connection, execute) {
   const unknown = { state: "unknown", source: "invoice-process-observation", observed_at: null, stages: {} };
-  if (!connection.invoice_archive?.configured) return unknown;
   let deadline;
   try {
     const result = await Promise.race([
@@ -308,6 +307,14 @@ async function readInvoiceRuntime(connection, execute) {
     ]);
     if (![0, 1].includes(result.returncode) || result.stdout_truncated || typeof result.stdout !== "string" || Buffer.byteLength(result.stdout) > 64 * 1024) return unknown;
     const report = JSON.parse(result.stdout), value = report.process, archive = connection.invoice_archive;
+    const mail = report.mail_folders;
+    if (plain(mail) && typeof mail.enabled === "boolean" && plain(mail.folders)
+        && ["open", "review", "processed", "error"].every(key => typeof mail.folders[key] === "string"
+          && mail.folders[key].length > 0 && mail.folders[key].length <= 512 && !/[\r\n]/.test(mail.folders[key]))) {
+      unknown.mail_folders = {enabled: mail.enabled, remote_state_verified: false,
+        folders: Object.fromEntries(["open", "review", "processed", "error"].map(key => [key, mail.folders[key]]))};
+    }
+    if (!archive?.configured) return unknown;
     if (!plain(value) || value.schema_version !== 1 || value.source !== unknown.source || value.resource_id !== archive.resource_id
         || value.folder !== archive.folder || value.archive_id !== archive.archive_id || !INVOICE_STATES.has(value.state) && value.state !== "stale"
         || !Number.isFinite(value.observed_at) || value.observed_at <= 0 || !plain(value.stages)) return unknown;

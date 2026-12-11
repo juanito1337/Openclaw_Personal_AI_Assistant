@@ -1257,3 +1257,13 @@ test('invoice correction requires preview and confirmation, edits invalidate app
     assert.equal(save.disabled,true); assert.equal(checkbox.checked,false);
   });
 });
+
+test('invoice mailbox folders show activation separately from processing and payment', async () => {
+  const current = overviewCurrent();
+  current.invoice_runtime = {state:'unknown', mail_folders: {enabled:true, remote_state_verified:false, folders:{open:'Agent/Rechnungen/Offen',review:'Agent/Rechnungen/Pruefen',processed:'Agent/Rechnungen/Verarbeitet',error:'Agent/Rechnungen/Fehler'}}};
+  await withUi({current}, async ({$}) => {
+    assert.match($('invoice-mail-folders').textContent, /Statuszuordnung aktiviert/);
+    assert.match($('invoice-mail-folders').textContent, /Agent\/Rechnungen\/Verarbeitet/);
+    assert.match($('invoice-mail-folders').textContent, /separat prüfen/);
+  });
+});
