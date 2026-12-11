@@ -101,7 +101,7 @@ function delay(milliseconds, signal) {
   });
 }
 
-export async function dispatchTalkMessage({ message, ctx, core, worker }) {
+export async function dispatchTalkMessage({ message, ctx, core, worker, onReplyDelivered = () => {} }) {
   const bot = ctx.cfg.channels?.["nextcloud-talk"];
   const botAccounts = [bot, ...Object.values(bot?.accounts ?? {})];
   const overlaps = bot?.enabled !== false && botAccounts.some((account) => {
@@ -163,6 +163,8 @@ export async function dispatchTalkMessage({ message, ctx, core, worker }) {
               inbound_id: message.id, sequence: sequence++, text });
             ctx.setStatus({ ...ctx.getStatus(), lastOutboundAt: Date.now() });
           }
+          // Approval becomes usable only after every preview chunk was accepted.
+          await onReplyDelivered({ sessionKey: route.sessionKey, text: payload.text });
         },
         onError: () => { failed = true; },
       },
@@ -180,7 +182,7 @@ export async function dispatchTalkMessage({ message, ctx, core, worker }) {
   }
 }
 
-export function createNextcloudAccountTalkChannel(runtime, { createWorker = () => new TalkWorkerBridge() } = {}) {
+export function createNextcloudAccountTalkChannel(runtime, { createWorker = () => new TalkWorkerBridge(), onReplyDelivered = () => {} } = {}) {
   let liveConfigured = false;
   let liveConnected = false;
   return {
@@ -228,7 +230,7 @@ export function createNextcloudAccountTalkChannel(runtime, { createWorker = () =
                 lastError: null,
                 ...(result.message ? { lastInboundAt: Date.now() } : {}),
               });
-              if (result.message) await dispatchTalkMessage({ message: result.message, ctx, core, worker });
+              if (result.message) await dispatchTalkMessage({ message: result.message, ctx, core, worker, onReplyDelivered });
               else await delay(result.status.enabled ? 250 : 2000, ctx.abortSignal);
             } catch (error) {
               liveConnected = false;

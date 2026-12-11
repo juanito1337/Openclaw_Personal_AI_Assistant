@@ -307,12 +307,31 @@ dauerhaft angenommen. Eigene Antworten werden anhand ihrer Nachrichten-IDs
 und Referenzen erkannt; damit kann auch das Handy dasselbe Konto verwenden.
 Medien, Dateien und unzugelassene Sender werden nicht zu Agentenauftraegen.
 
-Talk verwendet denselben Assistant und dieselben Fachwerkzeuge. Konkrete
-Aenderungen behalten ihre Freigaben; der neue Textkanal ersetzt keine nativen
-Allow-once-Dialoge durch ungebundene Chatkommandos. Die administrativen
-Einstellungsoperationen sind keine Agentenwerkzeuge. Im GUI-faehigen
-Produktionsprofil sind generische Shell- und Dateitools fuer den Agenten hart
-gesperrt, damit er den administrativen Kontrollpfad nicht aufrufen kann.
+Talk verwendet denselben Assistant und dieselben Fachwerkzeuge. Benoetigte
+Einzelfreigaben werden direkt in derselben Talk-Unterhaltung angezeigt, ohne auf
+einen Webdialog zu warten. Die Anzeige nennt die konkrete Aktion und alle
+gebundenen Argumente. Antworte mit **Freigeben <Kennung>** oder
+**Ablehnen <Kennung>**. Bei genau einer ausstehenden Routineaktion ist auch
+**Ja** moeglich; sensible Aktionen erfordern immer die genaue Kennung. Bei mehreren
+Aktionen muss jede einzeln mit ihrer Kennung ausgewaehlt werden.
+
+Die Antwort gilt nur fuer den urspruenglichen authentisierten Absender im selben
+Raum und Konto, fuer unveraenderte Argumente und die weiterhin gueltige
+Ressourcenfreigabe. Die ausstehende Anfrage gilt hoechstens zehn Minuten;
+Neustart, Ablauf, Ablehnung oder eine geaenderte Ressourcenfreigabe machen sie
+ungueltig. Es gibt keine automatische Wiederholung. Eine neue Anfrage muss die
+Aktion dann erneut vollstaendig benennen. Im Webinterface bleiben die nativen
+Freigabedialoge erhalten.
+Beim aelteren Bot-Kanal wird immer die genaue Kennung verlangt; dort fehlt die
+Zustellungsbestaetigung, die ein blosses Ja sicher machen wuerde. Im Kontokanal
+werden Freigaben erst nach Bestaetigung aller Nachrichtenteile durch Nextcloud
+annahmefaehig. Weitere Aktionen eines mehrstufigen Auftrags erhalten jeweils eine
+neue Freigabe; bereits erledigte Schritte werden dabei beibehalten.
+
+Die administrativen Einstellungsoperationen sind keine Agentenwerkzeuge. Im
+GUI-faehigen Produktionsprofil sind generische Shell- und Dateitools fuer den
+Agenten hart gesperrt, damit er den administrativen Kontrollpfad nicht aufrufen
+kann.
 
 ## Status und Fehler
 

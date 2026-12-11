@@ -253,6 +253,8 @@ const submit=(runId,requesterSenderId)=>hooks.get('before_tool_call')({runId,too
   toolCallId:'call',params:{operation:create,arguments:fields}},{runId,sessionKey,requesterSenderId});
 await prompt('request','Bitte Aufgabe erstellen',original);
 await submit('request',original);
+const shown=await reply('request','Bitte bestaetigen.');
+loaded.testing.acknowledgeTalkApproval({sessionKey,text:shown?.payload?.text});
 const resume=await prompt('confirmation','JA',confirming);
 const result=await submit('confirmation',confirming);
 console.log(JSON.stringify({result,resume}));

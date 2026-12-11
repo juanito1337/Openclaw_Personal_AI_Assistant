@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Erforderliche Agentenfreigaben sind direkt in Nextcloud Talk moeglich:
+  konkrete Aktionsvorschau, Freigeben/Ablehnen mit einmaliger Kennung,
+  Absender-/Raum-/Argumentbindung und weiterhin aktuelle Ressourcenrechte.
+  Der Kontokanal wartet nicht mehr auf einen unerreichbaren Webdialog.
+  Ein einfaches Ja gilt nur fuer eine eindeutig zugestellte Routineanfrage;
+  sensible Aktionen und der Bot-Kanal verlangen die Kennung. Ablauf und
+  Neustart fuehren zu keiner automatischen Wiederholung.
+
 - Rechnungs-Setup mit kontogebundener Nextcloud-Ordnerauswahl, Aktivieren/Pausieren,
   Prozessbeobachtungen und Bestandsabgleich. Altbelege koennen nach einer
   driftgeschuetzten Vorschau lokal dem ausgewaehlten Archiv zugeordnet werden.

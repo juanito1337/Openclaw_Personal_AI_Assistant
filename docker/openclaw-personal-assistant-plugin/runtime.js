@@ -30,18 +30,30 @@ export function approvalSeverity(operation) {
 const SIMPLE_CONFIRMATION = /^(?:ja|jawohl|okay|ok|bestaetigt|bestätigt|yes|confirm|confirmed)[.!]?$/iu;
 const PATH_ARGUMENTS = new Set(["file", "nextcloud_path", "source", "destination"]);
 
+export function parseTalkDecision(prompt) {
+  const text = normalizedText(prompt);
+  const coded = /^(freigeben|bestätigen|bestaetigen|approve|ablehnen|abbrechen|deny)\s+([a-f0-9]{12})[.!]?$/iu.exec(text);
+  if (coded) return { decision: /^(ablehnen|abbrechen|deny)$/iu.test(coded[1]) ? "deny" : "approve", code: coded[2].toLowerCase() };
+  if (/^(nein|ablehnen|abbrechen|no|deny)[.!]?$/iu.test(text)) return { decision: "deny", code: null };
+  return null;
+}
+
 export function isSimpleConfirmation(prompt) {
-  return SIMPLE_CONFIRMATION.test(normalizedText(prompt));
+  return SIMPLE_CONFIRMATION.test(normalizedText(prompt)) || parseTalkDecision(prompt)?.decision === "approve";
 }
 
 export function selectPendingConfirmation(prompt, records, now = Date.now()) {
   if (!isSimpleConfirmation(prompt)) return { confirmation: null, reason: "not-a-confirmation" };
-  const live = (Array.isArray(records) ? records : []).filter(
-    (item) => Number(item?.expires_at ?? 0) > now,
-  );
+  const command = parseTalkDecision(prompt);
+  const live = (Array.isArray(records) ? records : []).filter((item) =>
+    Number(item?.expires_at ?? 0) > now &&
+    (item.transport !== "nextcloud-talk" || item.presented === true ||
+      (item.code_only_delivery === true && item.preview_text && command?.code === item.code)) &&
+    (!command?.code || (item.transport === "nextcloud-talk" && item.code === command.code)));
   if (live.length === 0) return { confirmation: null, reason: "no-pending-action" };
   if (live.length !== 1) return { confirmation: null, reason: "ambiguous-pending-actions" };
-  return { confirmation: live[0], reason: "single-pending-action" };
+  if (live[0].code_required && !command?.code) return { confirmation: null, reason: "explicit-code-required" };
+  return { confirmation: command?.code ? { ...live[0], explicit_code: true, presented: true } : live[0], reason: "single-pending-action" };
 }
 
 function promptContainsArgument(prompt, name, value) {
@@ -82,6 +94,11 @@ export function readRequestWriteBlock(operation, prompt) {
 export function approvalDecision(operation, { prompt = "", route = null, args = {}, confirmed = null } = {}) {
   if (operation?.mode === "read") return { authorized: true, source: "read-only" };
   const policy = operation?.approval_policy ?? {};
+  if (confirmed?.transport === "nextcloud-talk" && confirmed.presented === true &&
+      confirmed.explicit_code === true && confirmed.operation === operation.tool_id &&
+      confirmed.arguments_digest === stableDigest(args)) {
+    return { authorized: true, source: "single-pending-confirmation" };
+  }
   if (policy.native_dialog_required === true) return { authorized: false, source: "native-allow-once" };
   if (
     confirmed

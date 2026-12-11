@@ -1,4 +1,5 @@
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { registerSetupUi } from "./setup-ui.js";
 import { createNextcloudAccountTalkChannel } from "./nextcloud-account-talk.js";
@@ -16,6 +17,7 @@ import {
   guardAnswer,
   guardActionCompletion,
   isSimpleConfirmation,
+  parseTalkDecision,
   makeEvidence,
   projectPayload,
   readNativeAccess,
@@ -44,6 +46,8 @@ const evidenceByRun = new Map();
 const obligationByRun = new Map();
 const retryByRun = new Set();
 const revisionPromptByRun = new Map();
+const talkControlByRun = new Map();
+const consumedTalkConfirmationByRun = new Map();
 // Pinned OpenClaw embedded-runner protocol: it wraps `reason`, not
 // retry.instruction, on before_agent_finalize revisions. Match the entire
 // one-use prompt; never accept an arbitrary changed prompt for an existing run.
@@ -69,7 +73,7 @@ function revokeRunAuthorizations(key) {
 }
 const runRetention = createRunRetention({ onAuthorizationExpire: revokeRunAuthorizations, onEvict(key) {
   for (const store of [routeByRun, evidenceByRun, obligationByRun, retryByRun,
-    revisionPromptByRun, invalidArgumentsByRun, turnLatencyByRun, promptByRun, sessionByRun, requesterByRun, confirmationByRun,
+    revisionPromptByRun, talkControlByRun, consumedTalkConfirmationByRun, invalidArgumentsByRun, turnLatencyByRun, promptByRun, sessionByRun, requesterByRun, confirmationByRun,
     writeInFlightByRun]) store.delete(key);
   revokeRunAuthorizations(key);
 } });
@@ -127,7 +131,7 @@ function livePendingConfirmations(session) {
 function rememberPendingConfirmation(session, record) {
   if (!session) return;
   const records = livePendingConfirmations(session)
-    .filter((item) => item.arguments_digest !== record.arguments_digest || item.operation !== record.operation);
+    .filter((item) => item.arguments_digest !== record.arguments_digest || item.operation !== record.operation || item.sender !== record.sender);
   records.push(record);
   pendingConfirmationsBySession.set(session, records.slice(-4));
   while (pendingConfirmationsBySession.size > RUN_RETENTION.maxRuns) {
@@ -135,13 +139,41 @@ function rememberPendingConfirmation(session, record) {
   }
 }
 
+function isTalkSession(session) {
+  return /(?:^|:)(?:nextcloud-account-talk|nextcloud-talk):/u.test(session);
+}
+
+function pendingTalkForRun(key) {
+  return livePendingConfirmations(sessionByRun.get(key)).filter((item) =>
+    item.transport === "nextcloud-talk" && item.run_id === key);
+}
+
+function acknowledgeTalkApproval({ sessionKey, text }) {
+  if (!isTalkSession(sessionKey ?? "") || typeof text !== "string") return;
+  for (const record of livePendingConfirmations(sessionKey)) {
+    if (record.transport === "nextcloud-talk" && record.preview_text === text) record.presented = true;
+  }
+}
+
+function talkApprovalText(records) {
+  const summaries = records.map((record) =>
+    `Aktion: ${operationById.get(record.operation)?.description ?? record.operation}\n` +
+    `\`\`\`json\n${JSON.stringify(record.arguments, null, 2)}\n\`\`\`\n` +
+    `Freigeben ${record.code}\nAblehnen ${record.code}`);
+  return "Die folgenden Aktionen warten auf deine Freigabe und wurden noch nicht ausgefuehrt. Bitte pruefe die konkreten Angaben und antworte hier im Chat mit der passenden Zeile:\n\n" +
+    summaries.join("\n\n") + "\n\nDie Freigabe gilt einmalig, nur fuer dich in dieser Unterhaltung und hoechstens zehn Minuten. Bei Ablauf oder Neustart ist eine neue Anfrage erforderlich.";
+}
+
 async function currentPendingConfirmation(record, ctx, session) {
-  if (!record || !requiresNativeAccess(record.operation)) return record;
+  if (!record) return null;
   const sender = sdkSender(ctx);
+  if (record.transport === "nextcloud-talk" &&
+      (!isTalkSession(session) || !sender || sender !== record.sender)) return null;
+  if (!requiresNativeAccess(record.operation)) return record;
   if (record.sender !== sender || (!sender && sharedSession(ctx, session))) return null;
   try {
     const current = await readNativeAccess(spawnJson);
-    if (record.accessDigest === stableDigest(current) && livePendingConfirmations(session).includes(record)) {
+    if (record.accessDigest === stableDigest(current) && livePendingConfirmations(session).some((item) => item.id === record.id && item.arguments_digest === record.arguments_digest)) {
       return record;
     }
   } catch {
@@ -533,9 +565,9 @@ function buildRoutingContext(route, obligation, confirmation = null) {
     "Mail: letzte eingegangene Mails des gesamten Kontos mit mail.recent und leerem arguments-Objekt; INBOX kann nach automatischen Verschiebungen leer sein. mail.list nur fuer einen ausdruecklich genannten Einzelordner mit arguments.folder; Suche mit mail.search und arguments.query; mail.read erst nach einem Treffer mit folder, message_id und expected_subject.",
     `Mail-Dry-Run: Nutze mail.dry-run mit arguments: {}. Bei erfolgreichem vollstaendigem Nachweis antworte exakt: ${contract.mail_dry_run_status.success_answer} Bei Fehlern verwende die belegte response_instruction des Tools. Dieser Nachweis erlaubt keine Aussagen zu Mailinhalten oder Schreibaktionen.`,
     "Kalender: Fuer heutige Termine nextcloud.calendar.today mit leerem arguments-Objekt verwenden; damit werden alle ausgewaehlten Kalender in der konfigurierten Zeitzone samt Serienvorkommen geprueft. calendar.list oder eine Textsuche belegt keinen leeren Tag. Nur absence_proven=true mit vollstaendigem Tagesumfang erlaubt exakt die Antwort: Heute hast du keine Termine. Keine weiteren Aussagen an diesen Abwesenheitsbeleg anhaengen; sonst positive Teilbefunde und konkrete Einschraenkungen nennen.",
-    "Bei Schreibwuenschen zuerst read-only identifizieren/vorschauen. Ein eindeutiger aktueller Nutzerauftrag kann eine begrenzte Routineaktion bereits freigeben; sensible Aenderungen behalten ihren nativen Einmal-Dialog.",
-    "Freigaben: Die Schaltflaeche ist der normale Dialogweg; eine sichtbare ID ist nur technischer Fallback. Ein einfaches Ja gilt nur fuer genau eine intern gespeicherte, unveraenderte und noch gueltige Aktion. Bei missing-or-stale-bound-approval wurde nichts ausgefuehrt: nicht automatisch wiederholen und keinen alten Befehl empfehlen.",
-    "Mail: Ein Entwurf ist kein Versand. Nach mail.reply-draft, mail.compose-draft oder mail.forward-draft Empfaenger, Betreff und vollstaendigen Text anzeigen; bei Weiterleitungen auch ZIP-Digest und Original-Anhangsnamen. Den Turn als approval-required beenden. Den passenden reply-, compose- oder forward-send erst nach einer danach erteilten ausdruecklichen Versandanweisung und eigener nativer Einzelfreigabe aufrufen.",
+    "Bei Schreibwuenschen zuerst read-only identifizieren/vorschauen. Ein eindeutiger aktueller Nutzerauftrag kann eine begrenzte Routineaktion bereits freigeben; sensible Aenderungen benoetigen eine gebundene Einzelfreigabe.",
+    "Freigaben: In Nextcloud Talk wird die konkrete Freigabe direkt im Chat angezeigt. Dort Freigeben <Kennung> oder Ablehnen <Kennung> verwenden und niemals auf Interface-Schaltflaechen oder /approve verweisen. Im Webinterface bleibt die Schaltflaeche verfuegbar. Ein einfaches Ja gilt nur fuer genau eine intern gespeicherte, unveraenderte und noch gueltige Aktion. Bei missing-or-stale-bound-approval wurde nichts ausgefuehrt: nicht automatisch wiederholen und keinen alten Befehl empfehlen.",
+    "Mail: Ein Entwurf ist kein Versand. Nach mail.reply-draft, mail.compose-draft oder mail.forward-draft Empfaenger, Betreff und vollstaendigen Text anzeigen; bei Weiterleitungen auch ZIP-Digest und Original-Anhangsnamen. Den Turn als approval-required beenden. Den passenden reply-, compose- oder forward-send erst nach einer danach erteilten ausdruecklichen Versandanweisung und eigener gebundener Einzelfreigabe aufrufen; in Nextcloud Talk erfolgt sie mit Freigeben <Kennung>.",
     "Eine ACTION_OBLIGATION_V1 muss in diesem Turn durch registrierte Tool-Evidenz bis zu einem typisierten Endzustand gefuehrt werden. Blosse Zukunftsversprechen, Meta-Ankuendigungen oder ein stiller Abbruch sind kein Abschluss.",
     `Route: ${JSON.stringify(route)}`,
     `ACTION_OBLIGATION_V1: ${JSON.stringify(obligation)}`,
@@ -588,7 +620,7 @@ export default definePluginEntry({
       registerSetupUi(api);
     }
     if (process.env.OPENCLAW_NEXTCLOUD_CONNECTION_DIR && api.pluginConfig?.accountTalkEnabled !== false) {
-      api.registerChannel({ plugin: createNextcloudAccountTalkChannel(api.runtime) });
+      api.registerChannel({ plugin: createNextcloudAccountTalkChannel(api.runtime, { onReplyDelivered: acknowledgeTalkApproval }) });
     }
     for (const group of contract.native_tools) {
       api.registerTool(
@@ -647,8 +679,22 @@ export default definePluginEntry({
       }
       let route = routePrompt(contract, event.prompt);
       let confirmation = null;
+      const talkDecision = isTalkSession(session) ? parseTalkDecision(event.prompt) : null;
+      if (talkDecision?.decision === "deny") {
+        const own = livePendingConfirmations(session).filter((record) =>
+          record.transport === "nextcloud-talk" && (record.presented ||
+            (record.code_only_delivery && record.preview_text && talkDecision.code === record.code)) &&
+          record.sender === sdkSender(ctx) &&
+          (!talkDecision.code || record.code === talkDecision.code));
+        if (own.length === 1 && sdkSender(ctx)) {
+          ledger.revoke(own[0].id);
+          removePendingConfirmation(session, own[0].id);
+          talkControlByRun.set(key, "Die ausstehende Aktion wurde abgelehnt und nicht ausgefuehrt.");
+        } else talkControlByRun.set(key, "Keine eindeutige gueltige Freigabe gefunden. Nutze Ablehnen mit der Kennung der konkreten Aktion.");
+      }
       if (isSimpleConfirmation(event.prompt)) {
-        const pending = livePendingConfirmations(session);
+        const pending = livePendingConfirmations(session).filter((record) =>
+          !isTalkSession(session) || (record.transport === "nextcloud-talk" && record.sender === sdkSender(ctx)));
         const selected = selectPendingConfirmation(event.prompt, pending);
         confirmation = await currentPendingConfirmation(selected.confirmation, ctx, session);
         if (!runRetention.has(key)) return { prependContext: "turn-state-missing-or-expired" };
@@ -657,6 +703,8 @@ export default definePluginEntry({
           confirmationByRun.set(key, confirmation);
         } else {
           confirmationByRun.delete(key);
+          if (isTalkSession(session)) talkControlByRun.set(key,
+            "Keine eindeutige gueltige Freigabe fuer diese Antwort gefunden. Bitte nutze Freigeben mit der Kennung der konkreten Aktion. Ist sie abgelaufen, weicht sie ab oder wurde der Agent neu gestartet, weise die Aktion erneut vollstaendig an. Es wurde nichts ausgefuehrt.");
         }
       } else {
         confirmationByRun.delete(key);
@@ -671,9 +719,11 @@ export default definePluginEntry({
       promptByRun.set(key, String(event.prompt ?? ""));
       sessionByRun.set(key, session);
       evidenceByRun.set(key, []);
-      const obligation = confirmation
-        ? buildActionObligation(contract, confirmation.prompt, route, key)
-        : buildActionObligation(contract, event.prompt, route, key);
+      const obligation = confirmation?.transport === "nextcloud-talk" && confirmation.obligation
+        ? { ...structuredClone(confirmation.obligation), turn_id: key,
+            obligation_id: stableDigest({ previous: confirmation.obligation.obligation_id, turn_id: key }).slice(0, 24) }
+        : confirmation ? buildActionObligation(contract, confirmation.prompt, route, key)
+          : buildActionObligation(contract, event.prompt, route, key);
       if (obligation) {
         obligationByRun.set(key, obligation);
         metrics.action_obligations += 1;
@@ -702,6 +752,7 @@ export default definePluginEntry({
       const group = groupByName.get(event.toolName);
       if (!group) return undefined;
       const approvalRunId = String(event.runId || runKey(ctx, event.toolCallId));
+      if (talkControlByRun.has(approvalRunId)) return { block: true, blockReason: "missing-or-stale-bound-confirmation" };
       if (!runRetention.canAuthorize(approvalRunId)) return { block: true, blockReason: "turn-state-missing-or-expired" };
       const generation = runRetention.generation(approvalRunId);
       let operation;
@@ -743,7 +794,14 @@ export default definePluginEntry({
       if (!runRetention.canAuthorize(approvalRunId)) return { block: true, blockReason: "turn-state-missing-or-expired" };
       const args = event.params?.arguments ?? {};
       let nativeAccess;
-      let sender;
+      const talkSession = isTalkSession(sessionByRun.get(approvalRunId) ?? "");
+      const originalSender = requesterByRun.get(approvalRunId)?.sender;
+      let sender = talkSession ? (sdkSender(ctx) ?? originalSender) : undefined;
+      if (talkSession && (!sender || sender !== originalSender ||
+          (conversationKey(ctx, event) && conversationKey(ctx, event) !== sessionByRun.get(approvalRunId)))) {
+        talkControlByRun.set(approvalRunId, "Der Absender oder die Unterhaltung konnte nicht sicher zugeordnet werden. Keine Aktion ausgefuehrt.");
+        return { block: true, blockReason: "missing-or-stale-bound-confirmation" };
+      }
       if (requiresNativeAccess(operation.tool_id)) {
         const session = conversationKey(ctx, event);
         const hookSender = sdkSender(ctx);
@@ -770,7 +828,12 @@ export default definePluginEntry({
       const session = sessionByRun.get(approvalRunId) ?? conversationKey(ctx, event);
       const confirmation = confirmationByRun.get(approvalRunId) ?? null;
       const canConfirm = !nativeAccess || Boolean(sender) || !requesterByRun.get(approvalRunId)?.shared;
-      if (isSimpleConfirmation(promptByRun.get(approvalRunId))) {
+      const consumedTalk = talkSession ? consumedTalkConfirmationByRun.get(approvalRunId) : null;
+      if (consumedTalk && (obligationByRun.get(approvalRunId)?.write_digests?.includes(stableDigest(args)) ||
+          (consumedTalk.operation === operation.tool_id && consumedTalk.arguments_digest === stableDigest(args)))) {
+        return { block: true, blockReason: "duplicate-target-evidence" };
+      }
+      if (isSimpleConfirmation(promptByRun.get(approvalRunId)) && !consumedTalk) {
         const live = livePendingConfirmations(session);
         const valid = confirmation && confirmation.expires_at > Date.now()
           && live.some((record) => record.id === confirmation.id)
@@ -787,7 +850,7 @@ export default definePluginEntry({
           return { block: true, blockReason: "missing-or-stale-bound-confirmation" };
         }
       }
-      const decision = approvalDecision(operation, {
+      const decision = consumedTalk ? { authorized: false, source: "new-action-needs-approval" } : approvalDecision(operation, {
         prompt: promptByRun.get(approvalRunId) ?? "",
         route: routeByRun.get(approvalRunId),
         args,
@@ -799,7 +862,7 @@ export default definePluginEntry({
         toolCallId: event.toolCallId,
         runId: approvalRunId,
         nativeAccess,
-        sender,
+        sender: requiresNativeAccess(operation.tool_id) ? sender : undefined,
       });
       const boundParams = {
         ...withoutApprovalBinding(event.params),
@@ -809,6 +872,7 @@ export default definePluginEntry({
       };
       if (decision.authorized) {
         if (decision.source === "single-pending-confirmation" && confirmation) {
+          if (talkSession) consumedTalkConfirmationByRun.set(approvalRunId, structuredClone(confirmation));
           if (nativeAccess) ledger.revoke(confirmation.id);
           removePendingConfirmation(session, confirmation.id);
           confirmationByRun.delete(approvalRunId);
@@ -817,6 +881,33 @@ export default definePluginEntry({
           metrics.approvals_satisfied_by_explicit_request += 1;
         }
         return { params: boundParams };
+      }
+      if (talkSession) {
+        ledger.revoke(nonce); // A proposed chat action is not an executable grant.
+        const existing = livePendingConfirmations(session).find((record) =>
+          record.transport === "nextcloud-talk" && record.sender === sender && record.run_id === approvalRunId &&
+          record.operation === operation.tool_id && record.arguments_digest === stableDigest(args));
+        const record = existing ?? {
+          id: randomUUID(), code: randomUUID().replaceAll("-", "").slice(0, 12),
+          transport: "nextcloud-talk", presented: false,
+          // The bundled bot channel has no delivery-ack callback. Only knowledge
+          // of the unpredictable code after the full preview can confirm there.
+          code_only_delivery: !session.includes(":nextcloud-account-talk:"),
+          code_required: operation.approval_policy?.native_dialog_required === true ||
+            !session.includes(":nextcloud-account-talk:"),
+          accessDigest, sender, operation: operation.tool_id, arguments: structuredClone(args),
+          arguments_digest: stableDigest(args), run_id: approvalRunId,
+          prompt: consumedTalk?.prompt ?? promptByRun.get(approvalRunId) ?? "", route: routeByRun.get(approvalRunId),
+          obligation: structuredClone(obligationByRun.get(approvalRunId) ?? null),
+          expires_at: Date.now() + 10 * 60_000,
+        };
+        if (talkApprovalText([record]).length > 12_000) {
+          talkControlByRun.set(approvalRunId, "Die Aktion ist fuer eine vollstaendige Freigabeanzeige zu gross. Bitte teile sie in kleinere konkrete Aktionen auf. Nichts ausgefuehrt.");
+          return { block: true, blockReason: "approval-preview-too-large" };
+        }
+        if (!existing) rememberPendingConfirmation(session, record);
+        metrics.approvals_requested += 1;
+        return { block: true, blockReason: "nextcloud-chat-approval-required; Aktion nicht ausgefuehrt. Freigabeanfrage wird im Chat angezeigt; keine Wiederholung und kein Interface-Dialog." };
       }
       let pendingConfirmation = null;
       if (session && canConfirm && operation.approval_policy?.simple_confirmation_satisfies === true) {
@@ -875,6 +966,7 @@ export default definePluginEntry({
       const finalizationStarted = Date.now();
       const key = String(event.runId || runKey(ctx));
       if (!runRetention.has(key)) return undefined; // Delivery guard fails closed below.
+      if (talkControlByRun.has(key) || pendingTalkForRun(key).length) return undefined;
       const route = routeByRun.get(key);
       if (!route?.resolved) return undefined;
       if (route.routes.length === 1 && route.routes[0].id === 'mail-dry-run' &&
@@ -917,6 +1009,19 @@ export default definePluginEntry({
       const key = String(event.runId || event.sessionKey || runKey(ctx));
       if (typeof event.payload?.text === "string" && (!runRetention.has(key) || promptByRun.get(key) === null)) {
         return { payload: { ...event.payload, text: "Der gebundene Turn-Kontext fehlt, ist abgelaufen oder zu gross. Ein Abschluss ist nicht belegt. Bitte die konkrete Aktion erneut vollstaendig anweisen; keine automatische Wiederholung." }, reason: "personal-assistant-turn-state-guard" };
+      }
+      if (typeof event.payload?.text === "string") {
+        const control = talkControlByRun.get(key);
+        if (control) return { payload: { ...event.payload, text: control }, reason: "personal-assistant-talk-confirmation" };
+        const records = pendingTalkForRun(key);
+        if (records.length) {
+          const text = talkApprovalText(records);
+          for (const record of records) {
+            record.preview_text = text;
+            record.obligation = structuredClone(obligationByRun.get(key) ?? null);
+          }
+          return { payload: { ...event.payload, text }, reason: "personal-assistant-talk-approval" };
+        }
       }
       const timing = turnLatencyByRun.get(key);
       if (timing) {
@@ -985,5 +1090,6 @@ export const testing = {
   metrics,
   obligationByRun,
   runRetention,
+  acknowledgeTalkApproval,
   tokenizeCommand,
 };

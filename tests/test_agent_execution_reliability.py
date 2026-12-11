@@ -296,7 +296,8 @@ source = 'const Date = globalThis.__hookTestDate;\n' + source + `
 export const fixtureStats = () => ({
   routes:routeByRun.size,prompts:promptByRun.size,evidence:evidenceByRun.size,
   sessions:sessionByRun.size,obligations:obligationByRun.size,
-  retry:retryByRun.size,revisionPrompts:revisionPromptByRun.size,invalid:invalidArgumentsByRun.size,timing:turnLatencyByRun.size,
+  retry:retryByRun.size,revisionPrompts:revisionPromptByRun.size,
+  talkControl:talkControlByRun.size,talkConsumed:consumedTalkConfirmationByRun.size,invalid:invalidArgumentsByRun.size,timing:turnLatencyByRun.size,
   confirmations:confirmationByRun.size,pending:pendingConfirmationsBySession.size,ledger:ledger.size(),
 });
 `;
