@@ -81,16 +81,13 @@
 <h2 id="invoices-heading" tabindex="-1">Rechnungsablage einrichten</h2>
 <p>Hier legst du fest, wo erkannte Rechnungen in Nextcloud abgelegt werden und ob die automatische Verarbeitung aktiv ist.</p>
 <div id="invoice-status" role="status"></div>
-<h3>1. Ablageordner wählen</h3>
-<p>Wähle im Ordnerbrowser den Basisordner für die Rechnungssortierung. Darunter entstehen Jahres- und Monatsordner, der Prüfungsordner und die Jahresregister. Bestehende Belege werden bei einem Wechsel nicht verschoben.</p>
-<p id="invoice-selection">Noch kein Ordner ausgewählt.</p>
-<button id="invoice-browse" class="secondary" type="button">Ablageordner in Nextcloud auswählen</button>
-<h3>2. Verarbeitung einstellen</h3>
-<p>Beim Speichern aktiviert das Häkchen die automatische Verarbeitung für die gewählte Ablage. Ohne Häkchen wird die Ablage pausiert gespeichert.</p>
+<label for="invoice-path">Rechnungsordner</label>
+<input id="invoice-path" type="text" placeholder="Assistent/Rechnung" maxlength="2048" autocomplete="off" spellcheck="false" aria-describedby="invoice-path-help">
+<p id="invoice-path-help" class="muted">Pfad innerhalb deiner Nextcloud-Dateien, zum Beispiel Assistent/Rechnung. Beim Speichern wird der vorhandene Ordner geprüft. Darunter werden Rechnungen nach Jahr und Monat abgelegt.</p>
+<p id="invoice-selection" hidden></p>
 <label class="choice"><input id="invoice-enabled" type="checkbox"> Automatische Rechnungsverarbeitung aktivieren</label>
-<h3>3. Einstellungen speichern</h3>
-<p>Erst „Rechnungsablage speichern“ übernimmt den gewählten Ordner und die Aktivierung. Die Ordnerauswahl allein speichert noch nichts.</p>
-<button id="invoice-save" type="button" disabled>Rechnungsablage speichern</button>
+<p class="muted">Ohne Häkchen werden die Einstellungen pausiert gespeichert. Bestehende Belege werden bei einem Ordnerwechsel nicht verschoben.</p>
+<button id="invoice-save" type="button" disabled>Einstellungen speichern</button>
 <p class="muted">Die Auswahl erteilt keine zusätzlichen Dateirechte. Lesen, Dateien erstellen und Unterordner anlegen müssen für das Ziel freigegeben sein.</p>
 <details><summary>Bereits vorhandene Rechnungen prüfen und zuordnen</summary>
 <p>Dieser zusätzliche Schritt ist für Belege gedacht, die schon im Ablageordner liegen. Für die reine Ordnerauswahl ist er nicht erforderlich.</p>

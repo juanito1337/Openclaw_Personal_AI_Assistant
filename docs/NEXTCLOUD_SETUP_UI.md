@@ -54,8 +54,8 @@ Die Seite startet mit **Übersicht**. Die sechs Reiter trennen die Bereiche:
 OpenClaw-Anmeldung, Meldungen und **Status neu laden** bleiben außerhalb der
 Reiter sichtbar. Ein Reiterwechsel speichert nichts und erhält laufende Eingaben.
 Pfeiltasten wechseln zwischen Reitern, Pos1/Ende zum ersten/letzten Reiter.
-Bei der Rechnungsordnerwahl öffnet sich **Dateien**; nach der Auswahl geht es
-zurück zu **Rechnungen**, wo der Ordner ausdrücklich gespeichert wird.
+Der Rechnungsordner kann direkt unter **Rechnungen** eingegeben werden.
+**Einstellungen speichern** prüft den Ordner und übernimmt Pfad und Aktivierung.
 
 ### Ordner finden und Rechnungsablage auswählen
 
@@ -69,10 +69,13 @@ unterscheidbar. Unterordner werden erst beim Öffnen geladen.
 Das Feld erwartet `Assistent/Rechnungen`, keine Serveradresse oder lokale
 Dateiadresse. Ein leeres Feld bezeichnet die oberste Dateiebene.
 
-Unter **Rechnungen** führt die Einrichtung durch drei Schritte: Ablageordner
-wählen, Verarbeitung einstellen und Einstellungen speichern. Eine neue Auswahl
-ist ausdrücklich als ungespeichert markiert. Erst **Rechnungsablage speichern**
-übernimmt Ordner und Aktivierung. Ohne Aktivierung wird pausiert gespeichert.
+Unter **Rechnungen** steht ein direktes Feld **Rechnungsordner**, etwa
+`Assistent/Rechnung`. **Einstellungen speichern** prüft den vorhandenen Ordner
+und speichert dessen bestätigte Identität zusammen mit der Aktivierung. Ein
+Wechsel in den Ordnerbrowser ist dafür nicht nötig. Ein fehlgeschlagener oder
+nicht eindeutig zum eingegebenen Pfad gehörender Prüfstand verhindert das Speichern.
+Ohne Aktivierung wird pausiert gespeichert. Das Pausieren einer bereits gespeicherten,
+unveränderten Auswahl bleibt auch bei verlorenem Ordnerzugriff möglich.
 Die zusätzliche Prüfung und Zuordnung schon vorhandener Belege ist eingeklappt.
 
 ## Die erste Ansicht lesen

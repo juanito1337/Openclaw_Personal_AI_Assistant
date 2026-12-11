@@ -1232,8 +1232,8 @@ test('invoice folder picker saves exact inspected identity and explicit enabled 
     if (operation === 'folders.list') return reply;
     if (operation === 'invoices.configure') return { ...current, invoice_archive: { configured: true, enabled: parameters.enabled, state:'ready', folder:parameters.folder, file_id:parameters.file_id } };
   } }, async ({ $, operations }) => {
-    await $('invoice-browse').trigger('click');
-    assert.equal($('panel-files')?.hidden, false);
+    $('folder-path').value = 'Projekte';
+    await $('folder-form').trigger('submit');
     const select = $('folders').children.find(child => child.tag === 'button' && child.textContent.includes('für Rechnungen'));
     assert.ok(select);
     await select.trigger('click');
@@ -1364,5 +1364,97 @@ test("invoice setup clearly identifies the saved choice and next action", async 
   current.invoice_archive = { configured: true, state: "paused", enabled: false, folder: "Assistent/Rechnungen", file_id: "123" };
   await withUi({ current }, async ({ $ }) => {
     assert.match($("invoice-selection").textContent, /Gespeicherte Auswahl: \/Assistent\/Rechnungen/);
+  });
+});
+
+
+test("invoice path can be entered and saved directly without the folder picker", async () => {
+  const current = overviewCurrent();
+  const reply = { ...folderReply(current, folderOverview(current)), checked_at: overviewTime,
+    diagnostics_freshness: fresh(), selected_folder: { path: "Projekte", file_id: accessFolder.file_id,
+    read_check: { status: "ok" } } };
+  await withUi({ current, respond: (operation, parameters) => {
+    if (operation === "folders.list") return reply;
+    if (operation === "invoices.configure") return { ...current, invoice_archive: {
+      configured: true, enabled: parameters.enabled, state: "paused", folder: parameters.folder, file_id: parameters.file_id,
+    } };
+  } }, async ({ $, operations }) => {
+    await $("tab-invoices").trigger("click");
+    assert.ok($("invoice-path"), "direct invoice path input exists");
+    $("invoice-path").value = "Projekte";
+    await $("invoice-path").trigger("input");
+    assert.equal($("invoice-save").disabled, false);
+    await $("invoice-save").trigger("click");
+    assert.deepEqual(operations.slice(-2).map(item => item.operation), ["folders.list", "invoices.configure"]);
+    assert.deepEqual(operations.at(-1).parameters, { account_id: current.account_id,
+      expected_revision: current.revision, folder: "Projekte", file_id: accessFolder.file_id, enabled: false });
+    assert.equal($("panel-invoices").hidden, false);
+  });
+});
+test("a failed invoice path check never saves the archive", async () => {
+  await withUi({ current: overviewCurrent(), respond: operation =>
+    operation === "folders.list" ? new Error("Ordner nicht erreichbar") : undefined }, async ({ $, operations }) => {
+    assert.ok($("invoice-path"));
+    $("invoice-path").value = "Fehlt";
+    await $("invoice-path").trigger("input");
+    await $("invoice-save").trigger("click");
+    assert.equal(operations.some(item => item.operation === "invoices.configure"), false);
+    assert.match($("error").textContent, /nicht erreichbar/);
+  });
+});
+
+test("pausing the saved invoice folder remains possible without a remote probe", async () => {
+  const current = overviewCurrent();
+  current.invoice_archive = { configured: true, folder: "Projekte", file_id: accessFolder.file_id,
+    enabled: true, state: "blocked", code: "server-right-missing" };
+  await withUi({ current, respond: (operation, parameters) => {
+    if (operation === "folders.list") assert.fail("Pausing must not depend on remote availability");
+    if (operation === "invoices.configure") return { ...current, invoice_archive: { ...current.invoice_archive, enabled: parameters.enabled } };
+  } }, async ({ $, operations }) => {
+    assert.equal($("invoice-path").value, "Projekte");
+    $("invoice-enabled").checked = false;
+    await $("invoice-save").trigger("click");
+    assert.equal(operations.at(-1).operation, "invoices.configure");
+    assert.equal(operations.at(-1).parameters.enabled, false);
+  });
+});
+test("a mismatched invoice folder response never configures an archive", async () => {
+  const current = overviewCurrent();
+  const reply = { ...folderReply(current, folderOverview(current)), checked_at: overviewTime,
+    diagnostics_freshness: fresh(), selected_folder: { path: "Projekte", file_id: accessFolder.file_id,
+    read_check: { status: "ok" } } };
+  await withUi({ current, respond: operation => operation === "folders.list" ? reply : undefined }, async ({ $, operations }) => {
+    $("invoice-path").value = "AndererOrdner";
+    await $("invoice-path").trigger("input");
+    await $("invoice-save").trigger("click");
+    assert.equal(operations.some(item => item.operation === "invoices.configure"), false);
+    assert.equal($("invoice-path").value, "AndererOrdner");
+    assert.match($("error").textContent, /nicht eindeutig geprüft/);
+  });
+});
+
+test("direct invoice save preserves entered settings across a probe revision refresh", async () => {
+  const current = overviewCurrent();
+  let active = current;
+  const next = { ...current, revision: "after-folder-probe" };
+  const reply = { ...folderReply(current, folderOverview(current)), source_revision: current.revision,
+    revision: next.revision, checked_at: overviewTime, diagnostics_freshness: fresh(),
+    selected_folder: { path: "Projekte", file_id: accessFolder.file_id, read_check: { status: "ok" } } };
+  await withUi({ current, respond: (operation, parameters) => {
+    if (operation === "status") return active;
+    if (operation === "folders.list") { active = next; return reply; }
+    if (operation === "invoices.configure") return { ...next, invoice_archive: { configured: true,
+      enabled: parameters.enabled, state: "ready", folder: parameters.folder, file_id: parameters.file_id } };
+  } }, async ({ $, operations }) => {
+    $("invoice-path").value = "Projekte";
+    $("invoice-enabled").checked = true;
+    await $("invoice-path").trigger("input");
+    await $("invoice-save").trigger("click");
+    assert.deepEqual(operations.at(-1), { operation: "invoices.configure", parameters: {
+      account_id: current.account_id, expected_revision: next.revision,
+      folder: "Projekte", file_id: accessFolder.file_id, enabled: true,
+    } });
+    assert.equal($("invoice-path").value, "Projekte");
+    assert.equal($("invoice-enabled").checked, true);
   });
 });

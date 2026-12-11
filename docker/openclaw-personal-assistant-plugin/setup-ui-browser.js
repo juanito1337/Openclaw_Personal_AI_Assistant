@@ -992,9 +992,11 @@ function renderInvoices() {
   const labels = { ready: "Konfiguriert – Prozesslauf noch separat prüfen", paused: "Pausiert", blocked: "Blockiert", unconfigured: "Noch nicht eingerichtet" };
   $("invoice-status").textContent = `${labels[archive?.state] || "Unbekannt"}. Gespeicherter Ordner: ${archive?.folder || "keiner"}.${archive?.state === "blocked" ? " Ursache: " + archive.code : ""}`;
   invoiceSelection = archive?.configured ? { folder: archive.folder, file_id: archive.file_id, account_id: current.account_id, revision: current.revision } : null;
-  $("invoice-selection").textContent = invoiceSelection ? `Gespeicherte Auswahl: ${folderDisplayPath(invoiceSelection.folder)}` : "Noch kein Ablageordner gespeichert. Klicke auf „Ablageordner in Nextcloud auswählen“.";
+  $("invoice-selection").textContent = invoiceSelection ? `Gespeicherte Auswahl: ${folderDisplayPath(invoiceSelection.folder)}` : "Trage den gewünschten Rechnungsordner ein.";
   $("invoice-enabled").checked = archive?.enabled === true;
-  $("invoice-save").disabled = !invoiceSelection;
+  $("invoice-path").value = invoiceSelection?.folder || "";
+  $("invoice-selection").hidden = true;
+  $("invoice-save").disabled = !$("invoice-path").value;
   const mail = current?.invoice_runtime?.mail_folders, mailView = $("invoice-mail-folders");
   mailView.replaceChildren();
   if (!mail) mailView.textContent = "Mailordner-Konfiguration aktuell nicht verfügbar.";
@@ -1093,18 +1095,46 @@ function renderInvoiceProcess() {
   target.append(node("p", "Lokale Prozessbeobachtung; kein aktueller Bestandsnachweis in Nextcloud. Bei mehreren Anhängen zeigt jede Stufe ihre letzte Beobachtung.", "muted"));
   if (!stale) invoiceExpiryTimer = window.setTimeout(renderInvoiceProcess, Math.max(1, (86400 - age) * 1000 + 1));
 }
-$("invoice-browse").addEventListener("click", () => run(async () => {
-  await browse(invoiceSelection?.folder || "");
-  focusSetupTarget("folders-heading");
-}));
+function invoicePathChanged() {
+  const path = $("invoice-path").value.replace(/^\/+|\/+$/g, "");
+  $("invoice-save").disabled = !path;
+  $("invoice-selection").hidden = path === (state.current?.invoice_archive?.folder || "");
+  $("invoice-selection").textContent = path ? `Neuer Pfad: ${folderDisplayPath(path)} – noch nicht gespeichert.` : "Trage einen Rechnungsordner ein.";
+}
+$("invoice-path").addEventListener("input", invoicePathChanged);
 $("invoice-save").addEventListener("click", () => run(async () => {
-  const selected = invoiceSelection, current = state.current;
-  if (!selected || selected.account_id !== current?.account_id || selected.revision !== current.revision) throw new Error("Ordnerauswahl ist veraltet. Bitte erneut auswählen.");
+  const path = $("invoice-path").value.replace(/^\/+|\/+$/g, "");
+  const enabled = $("invoice-enabled").checked;
+  const initial = state.current, archive = initial?.invoice_archive;
+  if (!path) throw new Error("Trage einen Rechnungsordner ein, zum Beispiel Assistent/Rechnung.");
+  let selected;
+  // Pausing the unchanged selection must remain possible when remote rights
+  // were lost. All new destinations and activations require an exact probe.
+  if (!enabled && archive?.configured && path === archive.folder) {
+    selected = { folder: path, file_id: archive.file_id, account_id: initial.account_id, revision: initial.revision };
+  } else {
+    let inspected;
+    try { inspected = await browse(path); }
+    finally {
+      if (state.current?.account_id === initial?.account_id) {
+        $("invoice-path").value = path; $("invoice-enabled").checked = enabled;
+        invoicePathChanged();
+      }
+    }
+    const own = inspected?.selected_folder, scope = inspected?.access_row?.scope;
+    if (!inspected || inspected.account_id !== initial?.account_id
+        || inspected.account_id !== state.current?.account_id || inspected.revision !== state.current?.revision
+        || inspected.path !== path || own?.path !== path || own.read_check?.status !== "ok"
+        || scope?.component !== "FILES" || scope.path !== path || !scope.file_id) {
+      throw new Error("Der Rechnungsordner konnte nicht eindeutig geprüft werden. Prüfe den Pfad und den Zugriff unter Dateien.");
+    }
+    selected = { folder: path, file_id: scope.file_id, account_id: inspected.account_id, revision: inspected.revision };
+  }
   const requestedAt = performance.now();
-  const result = await gateway.call("invoices.configure", { account_id: selected.account_id, expected_revision: current.revision,
-    folder: selected.folder, file_id: selected.file_id, enabled: $("invoice-enabled").checked });
+  const result = await gateway.call("invoices.configure", { account_id: selected.account_id, expected_revision: selected.revision,
+    folder: selected.folder, file_id: selected.file_id, enabled });
   renderStatus(result, requestedAt);
-  message("Rechnungsablage gespeichert. Der Prozessstatus wird getrennt geprüft.");
+  message("Rechnungseinstellungen gespeichert. Der Prozessstatus wird getrennt geprüft.");
 }));
 
 function renderStatus(current, requestedAt) {
@@ -1419,8 +1449,8 @@ async function browse(path) {
         select.addEventListener("click", () => {
           if (!state.authenticated || result.account_id !== state.current?.account_id || result.revision !== state.current?.revision) return;
           invoiceSelection = { folder: own.path, file_id: accessRow.scope.file_id, account_id: result.account_id, revision: result.revision };
-          $("invoice-selection").textContent = `Neue Auswahl: ${folderDisplayPath(own.path)} – noch nicht gespeichert. Übernimm sie mit „Rechnungsablage speichern“.`;
-          $("invoice-save").disabled = false;
+          $("invoice-path").value = own.path;
+          invoicePathChanged();
           focusSetupTarget("invoices-heading");
         });
         target.append(select);
@@ -1442,6 +1472,7 @@ async function browse(path) {
   showFolder();
   removedChoices = Math.max(removedChoices, draft.filter(([key]) => !access.edits.has(key)).length);
   message(removedChoices ? `Ordner geladen. ${removedChoices} frühere Auswahl(en) bitte erneut auswählen.` : "Ordner geladen.");
+  return result;
 }
 $("folders-root").addEventListener("click", () => run(() => browse("")));
 $("folder-form").addEventListener("submit", event => { event.preventDefault(); return run(() => browse($("folder-path").value)); });
