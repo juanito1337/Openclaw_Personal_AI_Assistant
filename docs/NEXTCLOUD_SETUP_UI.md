@@ -40,10 +40,28 @@ Kontodaten und Aenderungen gehen ausschliesslich ueber den authentisierten,
 administrativ autorisierten Gatewayaufruf. Fehlende Anmeldung oder
 Administratorrechte blockieren die Bedienung.
 
+## Reiter der Einrichtung
+
+Die Seite startet mit **Übersicht**. Die sechs Reiter trennen die Bereiche:
+
+- **Übersicht:** Zugriff und Status; Karten öffnen den passenden Bereich.
+- **Verbindung:** Serveradresse, Anmeldung, Diagnose und Kontobestätigung.
+- **Zugriffe:** Freigaben und erkannte Ressourcen für Kalender, Aufgaben, Kontakte und Dateien.
+- **Dateien:** Ordner durchsuchen und Ablageziele prüfen.
+- **Rechnungen:** Archivordner, Verarbeitung, Prüffälle und Mailstatus.
+- **Talk:** Räume, Benutzer und Aktivierung.
+
+OpenClaw-Anmeldung, Meldungen und **Status neu laden** bleiben außerhalb der
+Reiter sichtbar. Ein Reiterwechsel speichert nichts und erhält laufende Eingaben.
+Pfeiltasten wechseln zwischen Reitern, Pos1/Ende zum ersten/letzten Reiter.
+Bei der Rechnungsordnerwahl öffnet sich **Dateien**; nach der Auswahl geht es
+zurück zu **Rechnungen**, wo der Ordner ausdrücklich gespeichert wird.
+
 ## Die erste Ansicht lesen
 
-Nach **Mit OpenClaw verbinden** stehen oben die gespeicherte Serveradresse,
-das bestaetigte Konto und der Speicherstatus des App-Passworts. Ein gespeichertes
+Nach **Mit OpenClaw verbinden** zeigt **Übersicht** die Statuskarten. Im Reiter
+**Verbindung** stehen die gespeicherte Serveradresse, das bestaetigte Konto
+und der Speicherstatus des App-Passworts. Ein gespeichertes
 App-Passwort belegt noch keine aktuell erfolgreiche Anmeldung. **Verbindung
 bearbeiten** oeffnet die Eingabefelder direkt auf dieser Seite; das Passwort
 wird niemals wieder angezeigt. Der bestaetigte Nextcloud-Benutzer wird nicht

@@ -10,7 +10,12 @@ class Element {
   set textContent(value) { this.text = String(value); this.children = []; }
   get textContent() { return (this.text || "") + this.children.map(child => child.textContent).join(""); }
   set innerHTML(_value) { throw new Error("Remote content must not become HTML"); }
-  append(...children) { this.children.push(...children); }
+  append(...children) {
+    for (const child of children) {
+      if (child.parentElement) child.parentElement.children = child.parentElement.children.filter(item => item !== child);
+      child.parentElement = this; this.children.push(child);
+    }
+  }
   replaceChildren(...children) { this.children = children; this.text = ""; }
   addEventListener(event, handler) { this.events.set(event, handler); }
   setAttribute(name, value) { this[name] = String(value); }
@@ -24,7 +29,7 @@ class Element {
     }
     return result;
   }
-  async trigger(event) { return this.events.get(event)?.({ preventDefault() {} }); }
+  async trigger(event, properties = {}) { return this.events.get(event)?.({ preventDefault() {}, ...properties }); }
 }
 const password = "synthetic-nextcloud-app-password-only";
 const flow = "a".repeat(32);
@@ -261,6 +266,7 @@ test("complete calendar coverage uses summary totals across bounded detail pages
     assert.equal(link.href, "#access-VEVENT");
     await link.trigger("click");
     assert.equal($("access-rows").children.find(row => row.id === "access-VEVENT")?.focused, true);
+    assert.equal($("panel-access")?.hidden, false);
   });
 });
 
@@ -1227,10 +1233,12 @@ test('invoice folder picker saves exact inspected identity and explicit enabled 
     if (operation === 'invoices.configure') return { ...current, invoice_archive: { configured: true, enabled: parameters.enabled, state:'ready', folder:parameters.folder, file_id:parameters.file_id } };
   } }, async ({ $, operations }) => {
     await $('invoice-browse').trigger('click');
+    assert.equal($('panel-files')?.hidden, false);
     const select = $('folders').children.find(child => child.tag === 'button' && child.textContent.includes('für Rechnungen'));
     assert.ok(select);
     await select.trigger('click');
     assert.match($('invoice-selection').textContent, /Projekte.*noch nicht gespeichert/);
+    assert.equal($('panel-invoices')?.hidden, false);
     $('invoice-enabled').checked = true;
     await $('invoice-save').trigger('click');
     const saved = operations.find(item => item.operation === 'invoices.configure');
@@ -1265,5 +1273,73 @@ test('invoice mailbox folders show activation separately from processing and pay
     assert.match($('invoice-mail-folders').textContent, /Statuszuordnung aktiviert/);
     assert.match($('invoice-mail-folders').textContent, /Agent\/Rechnungen\/Verarbeitet/);
     assert.match($('invoice-mail-folders').textContent, /separat prüfen/);
+  });
+});
+
+
+test("setup tabs show overview first and preserve edits without remote calls", async () => {
+  await withUi({ current: overviewCurrent() }, async ({ $, operations, enterCredentials }) => {
+    assert.equal($("panel-overview")?.hidden, false);
+    assert.equal($("panel-connection")?.hidden, true);
+    assert.equal($("tab-overview")["aria-selected"], "true");
+    const before = operations.length;
+    await $("tab-connection").trigger("click");
+    enterCredentials();
+    await $("tab-invoices").trigger("click");
+    $("invoice-enabled").checked = true;
+    await $("tab-connection").trigger("click");
+    assert.equal($("app-password").value, password);
+    assert.equal($("invoice-enabled").checked, true);
+    assert.equal($("panel-connection").hidden, false);
+    assert.equal($("panel-overview").hidden, true);
+    assert.equal(operations.length, before);
+  });
+});
+test("setup tabs support keyboard arrows, Home and End", async () => {
+  await withUi({}, async ({ $ }) => {
+    assert.ok($("tab-overview"));
+    await $("tab-overview").trigger("keydown", { key: "ArrowRight" });
+    assert.equal($("tab-connection")["aria-selected"], "true");
+    assert.equal($("tab-connection").focused, true);
+    await $("tab-connection").trigger("keydown", { key: "End" });
+    assert.equal($("panel-talk").hidden, false);
+    await $("tab-talk").trigger("keydown", { key: "ArrowRight" });
+    assert.equal($("panel-overview").hidden, false);
+    await $("tab-overview").trigger("keydown", { key: "ArrowLeft" });
+    assert.equal($("tab-talk").tabIndex, 0);
+    await $("tab-talk").trigger("keydown", { key: "Home" });
+    assert.equal($("tab-overview").tabIndex, 0);
+    assert.equal($("tab-talk").tabIndex, -1);
+  });
+});
+test("account confirmation reveals the connection panel", async () => {
+  await withUi({}, async ({ $, enterCredentials }) => {
+    enterCredentials();
+    await $("credentials-form").trigger("submit");
+    assert.equal($("panel-connection")?.hidden, false);
+    assert.equal($("preview-section").hidden, false);
+    assert.equal($("apply-panel").hidden, false);
+  });
+});
+
+test("saved inventory belongs to access, pending account confirmation to connection", async () => {
+  await withUi({ current: overviewCurrent() }, async ({ $, enterCredentials }) => {
+    assert.ok($("panel-access").children.includes($("preview-section")));
+    enterCredentials();
+    await $("credentials-form").trigger("submit");
+    assert.ok($("panel-connection").children.includes($("preview-section")));
+    assert.equal($("panel-access").children.includes($("preview-section")), false);
+    assert.equal($("panel-connection").hidden, false);
+  });
+});
+test("replacement login explains temporarily unavailable access and Talk panels", async () => {
+  await withUi({ current: overviewCurrent() }, async ({ $, enterCredentials }) => {
+    enterCredentials();
+    await $("login-form").trigger("submit");
+    for (const key of ["access", "talk"]) {
+      await $("tab-" + key).trigger("click");
+      assert.equal($(key + "-unavailable").hidden, false);
+      assert.match($(key + "-unavailable").textContent, /bestätige oder verwirf/i);
+    }
   });
 });

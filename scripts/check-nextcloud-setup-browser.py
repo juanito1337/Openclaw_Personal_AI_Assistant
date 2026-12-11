@@ -942,10 +942,12 @@ def check_setup_diagnostics(driver: WebDriver):
     historical = driver.evaluate("return document.getElementById('diagnostics').textContent")
     assert "Gespeichertes Prüfergebnis" in historical and "2026-10-20T09:00:00Z" in historical
     assert summary()["operations"] == ["status"]
+    click("#tab-files")
     fill("#folder-path", "Fixture")
     click("#folder-form button")
     wait("return document.getElementById('folders').textContent.includes('Lesen: bestätigt')",
          "Own folder measurement did not appear")
+    click("#tab-connection")
     click("#refresh")
     wait("return !document.getElementById('actions').disabled && "
          "!document.getElementById('error').hidden", "Ambiguous refresh was not reported")
@@ -953,6 +955,7 @@ def check_setup_diagnostics(driver: WebDriver):
         "return document.getElementById('folders').textContent.includes('Lesen: bestätigt')"
     )
     def open_connection():
+        click("#tab-connection")
         if not driver.evaluate("return document.getElementById('credentials-option').open"):
             click("#connection-edit")
 
@@ -1065,6 +1068,7 @@ def check_setup_overview(
         const files = document.querySelector('[data-overview-domain="files"]');
         return calendars.dataset.state === 'partial' && files.textContent.includes('Projektakten');
     """), "Partial calendar coverage or the effective file destination was lost"
+    click_element(driver, "#tab-connection")
     edit = driver.element("#connection-edit")
     assert driver.call("GET", f"/element/{edit[ELEMENT]}/computedlabel"), "Connection edit lacks a label"
     driver.call("POST", f"/element/{edit[ELEMENT]}/value", {"text": "\ue007"})
@@ -1132,6 +1136,7 @@ def check_access_settings(driver: WebDriver, setup_url: str, screenshot: Path | 
             "!document.getElementById('access-editor').hidden",
             "Access editor did not become available",
         )
+        click("#tab-access")
 
     def review():
         click("#access-review")

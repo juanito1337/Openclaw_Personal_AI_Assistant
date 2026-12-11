@@ -8,6 +8,53 @@ let gateway, talkExpiryTimer, diagnosticsExpiryTimer, folderExpiryTimer, showDia
 let talkReceivedAt = 0, overviewReceivedAt = 0, fileBrowseReceivedAt = 0, overviewExpiryTimer, overviewRefreshState;
 const access = { edits: new Map(), inspectedFolders: new Map(), rows: [], preview: null, blocked: false };
 let accessExpiryTimer, rightsExpiryTimer;
+// Panels are navigation-only wrappers. Domain sections retain their own
+// authorization/availability flags, and inputs stay mounted across tab changes.
+const setupTabs = ["overview", "connection", "access", "files", "invoices", "talk"];
+function selectSetupTab(selected, focus = false) {
+  if (!setupTabs.includes(selected)) return;
+  for (const key of setupTabs) {
+    const active = key === selected;
+    $("tab-" + key).setAttribute("aria-selected", String(active));
+    $("tab-" + key).tabIndex = active ? 0 : -1;
+    $("panel-" + key).hidden = !active;
+  }
+  if (focus) $("tab-" + selected).focus();
+}
+function focusSetupTarget(id) {
+  const tab = id === "preview-heading" ? (state.ready ? "connection" : "access")
+    : id.startsWith("access-") ? "access"
+    : id.startsWith("folders-") ? "files"
+    : id.startsWith("invoices-") ? "invoices"
+    : id.startsWith("talk-") ? "talk"
+    : id === "auth-heading" ? null : "connection";
+  if (tab) selectSetupTab(tab);
+  $(id)?.focus();
+}
+for (const [index, key] of setupTabs.entries()) {
+  const button = $("tab-" + key);
+  button.addEventListener("click", () => selectSetupTab(key));
+  button.addEventListener("keydown", event => {
+    const next = event.key === "ArrowRight" ? (index + 1) % setupTabs.length
+      : event.key === "ArrowLeft" ? (index + setupTabs.length - 1) % setupTabs.length
+      : event.key === "Home" ? 0 : event.key === "End" ? setupTabs.length - 1 : null;
+    if (next === null) return;
+    event.preventDefault();
+    selectSetupTab(setupTabs[next], true);
+  });
+}
+selectSetupTab("overview");
+function renderTabAvailability() {
+  const previewPanel = $(state.ready ? "panel-connection" : "panel-access");
+  if ($("preview-section").parentElement !== previewPanel) previewPanel.append($("preview-section"));
+  for (const [key, section] of [["access", "access-section"], ["files", "folders-section"], ["invoices", "invoices-section"], ["talk", "talk-section"]]) {
+    const hint = $(key + "-unavailable");
+    hint.hidden = state.authenticated && !$(section).hidden;
+    hint.textContent = state.flow
+      ? "Bestätige oder verwirf zuerst die laufende Anmeldung im Reiter „Verbindung“."
+      : "Verbinde zuerst OpenClaw und bestätige dein Nextcloud-Konto im Reiter „Verbindung“.";
+  }
+}
 function node(tag, text, className) {
   const result = document.createElement(tag);
   if (text !== undefined) result.textContent = String(text);
@@ -120,7 +167,7 @@ function addOverviewCards() {
       if (!target) return;
       if (id === "server-url") $("credentials-option").open = true;
       event.preventDefault();
-      target.focus();
+      focusSetupTarget(id);
     });
     card.append(node("h3", title), status, facts, link);
     overviewCards.set(domain, { card, status, facts, link, component });
@@ -338,6 +385,7 @@ function renderPermissionCard(domain, title, component, current, summary, readAg
   }
 }
 function renderOverview() {
+  renderTabAvailability();
   window.clearTimeout(overviewExpiryTimer);
   const current = state.current;
   let expiry = Infinity;
@@ -1043,7 +1091,7 @@ function renderInvoiceProcess() {
 }
 $("invoice-browse").addEventListener("click", () => run(async () => {
   await browse(invoiceSelection?.folder || "");
-  $("folders-heading").focus();
+  focusSetupTarget("folders-heading");
 }));
 $("invoice-save").addEventListener("click", () => run(async () => {
   const selected = invoiceSelection, current = state.current;
@@ -1119,7 +1167,7 @@ function showReady(result, requestedAt) {
   $("apply-panel").hidden = false; $("refresh").hidden = true;
   $("confirm-access").checked = false; $("apply").disabled = true;
   renderOverview();
-  $("preview-heading").focus();
+  focusSetupTarget("preview-heading");
   message("Benutzer geladen. Prüfe die Zugriffsdiagnose und die Ressourcen, bevor du die Verbindung bestätigst.");
 }
 function showLoginFailure(result, options = {}) {
@@ -1247,7 +1295,7 @@ $("apply").addEventListener("click", () => run(async () => {
   }
   clearFlow(); renderStatus(result, requestedAt);
   $("credentials-option").open = false; $("login-name").value = ""; $("server-url").value = result.server_url;
-  $("connection-edit").focus();
+  focusSetupTarget("connection-edit");
   message("Nextcloud-Verbindung gespeichert. Prüfe die Freigaben für den Agenten und die Talk-Einstellung separat.");
 }));
 $("refresh").addEventListener("click", () => run(async () => {
@@ -1368,12 +1416,13 @@ async function browse(path) {
           invoiceSelection = { folder: own.path, file_id: accessRow.scope.file_id, account_id: result.account_id, revision: result.revision };
           $("invoice-selection").textContent = `Auswahl: ${own.path} – noch nicht gespeichert`;
           $("invoice-save").disabled = false;
-          $("invoices-heading").focus();
+          focusSetupTarget("invoices-heading");
         });
         target.append(select);
       }
       if (accessRow) {
         const link = node("a", "Zugriff für den Agenten festlegen"); link.href = "#access-heading";
+        link.addEventListener("click", event => { event.preventDefault(); focusSetupTarget("access-heading"); });
         target.append(link);
       }
     }
