@@ -443,7 +443,7 @@ def _run(args: argparse.Namespace) -> int:
     except (OSError, sqlite3.Error, ValueError) as exc:
         print(f"Scheduler-Warnung: Aktivitaet konnte nicht gespeichert werden: {exc}", file=sys.stderr)
 
-    if args.command == "invoices" and args.invoices_command != "files":
+    if args.command == "invoices" and args.invoices_command not in {"files", "reconcile", "adopt-legacy"}:
         return run_invoice_external(args, initial=_NATIVE_INITIAL.get())
 
     if args.command == "setup" and args.setup_command == "tools":

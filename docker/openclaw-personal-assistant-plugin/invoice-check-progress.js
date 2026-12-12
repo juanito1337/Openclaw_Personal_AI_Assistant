@@ -65,7 +65,9 @@ export function createInvoiceChecks(execute, { now = Date.now } = {}) {
     Promise.resolve().then(() => execute(connection, request, read)).then(result => {
       const state = result?.state === 'checked' && result.complete === true ? 'completed'
         : result?.state === 'incomplete' ? 'incomplete' : 'failed';
-      job.progress = { ...job.progress, state, observed_at: now()/1000 };
+      const code = ['archive-check-timeout', 'archive-check-command-failed'].includes(result?.code)
+        ? result.code : 'archive-check-unavailable';
+      job.progress = { ...job.progress, state, ...(state === 'failed' ? { code } : {}), observed_at: now()/1000 };
       if (state !== 'failed') job.result = result;
     }).catch(() => { job.progress = { ...job.progress, state: 'failed', observed_at: now()/1000 }; });
     return status(actor, connection);

@@ -455,6 +455,11 @@ Abschluss. Die bisherige Prozessgrenze (35 Sekunden, aeussere Grenze 40 Sekunden
 bleibt erhalten. Fortschritt wird nur im Gateway-Speicher fuer maximal fuenf
 Minuten und gebunden an Administrator, Verbindung, Archiv und Richtlinienbindung
 gehalten; es werden keine Dateiinhalte oder Dateinamen als Fortschritt gespeichert.
+Ein tatsaechliches Prozesszeitlimit und ein fehlgeschlagener interner Aufruf
+werden getrennt gemeldet. Die Befehle `invoices reconcile` und
+`invoices adopt-legacy` laufen ueber den nativen Archiv-Handler des Assistants,
+nicht ueber die separate Mail-CLI. Eine CLI-Regression prueft diesen oeffentlichen
+Einstieg einschliesslich der ausdruecklichen Altbeleg-Freigabe.
 Der Altbeleg-Button erklaert, ob noch eine vollstaendige Pruefung fehlt, keine
 passenden Altbelege existieren oder doppelte Registerpruefsummen die Zuordnung
 blockieren. Die eigentliche Zuordnung bleibt eine separate ausdrueckliche Aktion.

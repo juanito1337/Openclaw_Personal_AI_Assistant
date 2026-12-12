@@ -347,9 +347,11 @@ async function checkInvoiceArchive(connection, request, execute, onStderr) {
       execute({ executable: "/opt/openclaw-agent/scripts/assistant.sh", argv, stdin: null },
         { tool_timeout_seconds: 35, max_capture_bytes: 64 * 1024, max_error_bytes: 1024 },
         onStderr ? { onStderr, env: { ...process.env, OPENCLAW_INVOICE_PROGRESS: "1" } } : {}),
-      new Promise((_resolve, reject) => { deadline = setTimeout(() => reject(new Error()), 40000); }),
+      new Promise((_resolve, reject) => { deadline = setTimeout(() => reject(new Error("archive-check-timeout")), 40000); }),
     ]);
-    if (![0, 1].includes(result.returncode) || result.stdout_truncated || typeof result.stdout !== "string" || Buffer.byteLength(result.stdout) > 64 * 1024) return unknown;
+    if (result.returncode === 124 || result.error === "tool-timeout") return { ...unknown, code: "archive-check-timeout" };
+    if (![0, 1].includes(result.returncode)) return { ...unknown, code: "archive-check-command-failed" };
+    if (result.stdout_truncated || typeof result.stdout !== "string" || Buffer.byteLength(result.stdout) > 64 * 1024) return unknown;
     const value = JSON.parse(result.stdout);
     if (value.schema_version !== 1 || value.folder !== connection.invoice_archive.folder || value.archive_id !== connection.invoice_archive.archive_id || !checks.digest(value.digest)) return unknown;
     const projected = { complete: value.complete === true, digest: value.digest, observed_at: Date.now()/1000,
@@ -360,7 +362,7 @@ async function checkInvoiceArchive(connection, request, execute, onStderr) {
     }
     if (request.operation === "invoices.adopt" && Number.isSafeInteger(value.adoption?.associated)) projected.associated = value.adoption.associated;
     return projected;
-  } catch { return unknown; }
+  } catch (error) { return error?.message === "archive-check-timeout" ? { ...unknown, code: "archive-check-timeout" } : unknown; }
   finally { clearTimeout(deadline); }
 }
 

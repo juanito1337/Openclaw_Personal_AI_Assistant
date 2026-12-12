@@ -1506,3 +1506,15 @@ test('disconnect stops invoice polling without automatic restart or a completion
   assert.match($('invoice-progress-text').textContent,/Verbindung|unbekannt/);
  });
 });
+
+for (const [code,expected] of [['archive-check-command-failed',/interne Aufruf/],['archive-check-timeout',/Zeitlimit erreicht/]]) {
+ test(`invoice failure ${code} explains the observed cause`,async()=>{
+  const current=overviewCurrent();current.invoice_archive={configured:true,folder:'Belege'};
+  await withUi({current,respond:operation=>operation==='invoices.check'?{...current,invoice_check:{state:'failed',code}}:undefined},async({$})=>{
+   await $('invoice-check').trigger('click');
+   assert.match($('invoice-progress-text').textContent,expected);
+   assert.equal($('invoice-adopt').disabled,true);
+   if(code==='archive-check-command-failed') assert.ok(!$('invoice-progress-text').textContent.includes('Zeitlimit'));
+  });
+ });
+}

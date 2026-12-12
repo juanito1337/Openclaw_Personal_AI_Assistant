@@ -1091,7 +1091,11 @@ function renderInvoiceComparison() {
       : check.total === 0 ? ": Keine Einträge in dieser Phase." : " – Gesamtmenge noch unbekannt."}`;
   } else {
     const labels = { completed: "Bestandsprüfung abgeschlossen.", incomplete: "Bestandsprüfung unvollständig. Die angezeigten Ergebnisse decken nicht den gesamten Bestand ab.",
-      failed: "Bestandsprüfung fehlgeschlagen oder Zeitlimit erreicht. Verbindung und Zugriffe prüfen; danach erneut starten.",
+      failed: check?.code === "archive-check-timeout"
+        ? "Bestandsprüfung: Zeitlimit erreicht. Der Abgleich wurde nicht vollständig abgeschlossen."
+        : check?.code === "archive-check-command-failed"
+          ? "Der interne Aufruf der Bestandsprüfung ist fehlgeschlagen. Die technische Diagnose ist erforderlich; ein Abschluss ist nicht belegt."
+          : "Bestandsprüfung fehlgeschlagen. Verbindung und Zugriffe prüfen; ein Abschluss ist nicht belegt.",
       unknown: "Fortschritt unbekannt, zum Beispiel nach einem Verbindungswechsel oder Neustart. Keine automatische Wiederholung.",
       busy: "Eine andere Bestandsprüfung läuft bereits. Bitte später erneut starten." };
     text.textContent = labels[check?.state] || "";

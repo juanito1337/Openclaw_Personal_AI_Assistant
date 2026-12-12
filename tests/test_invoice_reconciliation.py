@@ -138,3 +138,42 @@ def test_progress_transport_is_opt_in_and_does_not_change_stdout(monkeypatch, ca
     assert results == [{"complete": True}, {"complete": True}]
     assert handle(Namespace(invoices_command="adopt-legacy"), None, results.append) == 0
     assert capsys.readouterr().err == ""
+
+
+def test_public_cli_routes_archive_checks_and_adoption_to_native_handler(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    import mail_agent.invoice_reconciliation
+    from personal_assistant import cli
+    from personal_assistant.config import AssistantConfig
+
+    config_file = tmp_path / "config.toml"
+    config_file.touch()
+    monkeypatch.delenv("OPENCLAW_NC_NATIVE_CALL", raising=False)
+    monkeypatch.delenv("OPENCLAW_NC_EXPECTED_ACCESS", raising=False)
+    monkeypatch.setattr(cli, "_load_secrets", lambda *a: None)
+    monkeypatch.setattr(cli, "load_config", lambda *a: AssistantConfig())
+    monkeypatch.setattr(cli, "_logging", lambda *a: None)
+    monkeypatch.setattr(cli, "_record_interactive_activity", lambda *a: None)
+    closed, calls = [], []
+    assistant = SimpleNamespace(close=lambda: closed.append(True))
+    monkeypatch.setattr(cli, "create_personal_assistant", lambda *a: assistant)
+
+    def legacy_route(*a, **k):
+        raise AssertionError("Archive commands must not reach the legacy mail CLI")
+
+    monkeypatch.setattr(cli, "run_invoice_external", legacy_route)
+
+    def reconcile(actual, *, expected_digest=None, progress=None):
+        assert actual is assistant
+        calls.append(expected_digest)
+        return {"complete": True, "source": "native-archive-check"}
+
+    monkeypatch.setattr(mail_agent.invoice_reconciliation, "run_reconciliation", reconcile)
+    base = ["--config", str(config_file), "invoices"]
+    assert cli.main([*base, "reconcile"]) == 0
+    assert '"source": "native-archive-check"' in capsys.readouterr().out
+    digest = "a" * 64
+    assert cli.main([*base, "adopt-legacy", "--expected-preview-sha256", digest, "--yes"]) == 0
+    assert calls == [None, digest]
+    assert closed == [True, True]

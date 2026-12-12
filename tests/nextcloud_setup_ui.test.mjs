@@ -498,3 +498,16 @@ test('invoice checks start once and authenticated polling receives incremental e
  connection.revision='changed';
  assert.equal((await call('invoices.check-status'))[1].invoice_check.state,'unknown');
 });
+
+for (const [returncode,error,code] of [[2,undefined,'archive-check-command-failed'],[124,'tool-timeout','archive-check-timeout']]) {
+ test(`archive command failure ${returncode} has a specific safe diagnostic`,async()=>{
+  const connection={...savedConnection(),account_id:'account-one',invoice_archive:{configured:true,archive_id:'archive-one',folder:'Belege'}};
+  const api=registration(async()=>connection,{invoiceRuntimeExecute:async()=>({returncode,error,stdout:'',stderr:'private details'})});
+  const call=operation=>dispatch(api,client(),{operation,parameters:{},proof:proof(operation,{})});
+  await call('invoices.check');await new Promise(resolve=>setImmediate(resolve));
+  const result=await call('invoices.check-status');
+  assert.equal(result[1].invoice_check.state,'failed');
+  assert.equal(result[1].invoice_check.code,code);
+  assert.ok(!JSON.stringify(result).includes('private details'));
+ });
+}

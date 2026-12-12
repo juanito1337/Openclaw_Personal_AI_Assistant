@@ -8161,6 +8161,7 @@
         "tests/test_immutable_runtime.py",
         "tests/test_incremental_sync_m163.py",
         "tests/test_invoice_effect_contract_m101.py",
+        "tests/test_invoice_reconciliation.py",
         "tests/test_m5_tool_contract.py",
         "tests/test_mail_projection_m96.py",
         "tests/test_mail_search_contract_m111.py",
