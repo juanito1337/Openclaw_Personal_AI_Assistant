@@ -221,7 +221,7 @@ bd864419b42cf1774667121294d3707228cffff1590d498a814922179144c5ee  ./docs/archite
 755d0ad19c1948bb79295fe3e21ca280765ab7ca0d58e069111088c31ed3786f  ./docs/architecture/adr/README.md
 b0d6fa450fbf3ecd7ef78d04cdddf814557e586214fc10dad352f308119676d9  ./docs/architecture/clamd-operating-budget-m14.json
 d27b02d1ed286794ce453b80b4911bcbf476dfb08d005437510e5419f237203c  ./docs/architecture/compatibility-policy.json
-0efb51d44686e53517176079215ca1166ff0b735915508655de8b6bb5364a14d  ./docs/architecture/component-inventory.json
+f39b9b328c87a0fcdc9a2ddf325668e0f0378d8b17f2c4cb2ca98ec755b585f9  ./docs/architecture/component-inventory.json
 254cc88e832c140d12bb0ca3dad5b7c8862ad8ae65cf2df27b413bdd9c9b0859  ./docs/architecture/external-components.json
 1f707ea0d3c63cf76a35d64fd62988a6f59c1c5e73fe7a09fe62fdb7901a919c  ./docs/architecture/image-baseline-m7.json
 b397cdaa70d5dbcd4bfd22ed503433570b67bb978059bd5916e8793d173807c3  ./docs/architecture/legacy-decisions.json
