@@ -42,8 +42,11 @@ def add_commands(sub: Any) -> None:
         "audit",
         help="Rechnungsbestand und Pruefbacklog ausschliesslich aggregiert auswerten",
     )
-    invoices_sub.add_parser(
+    reconciliation = invoices_sub.add_parser(
         "reconcile", help="Nextcloud-Bestand und lokale Archivzuordnung lesend abgleichen"
+    )
+    reconciliation.add_argument(
+        "--details", action="store_true", help="Begrenzte Konfliktfelder und Dateipfade anzeigen"
     )
     adopt = invoices_sub.add_parser(
         "adopt-legacy", help="Geprueften Altbestand lokal dem ausgewaehlten Archiv zuordnen"

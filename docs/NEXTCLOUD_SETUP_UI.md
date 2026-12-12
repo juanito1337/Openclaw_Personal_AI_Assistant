@@ -467,6 +467,14 @@ passenden Altbelege existieren oder doppelte Registerpruefsummen die Zuordnung
 blockieren. Die eigentliche Zuordnung bleibt eine separate ausdrueckliche Aktion.
 
 
+Die lesende Operator-Diagnose `invoices reconcile --details` zeigt bis zu 50
+Metadatenkonflikte mit SHA-256, lokalem Pfad, Registerpfad und den abweichenden
+CSV-Feldern. Fehlende und nicht zugeordnete Pfade werden separat ausgegeben.
+Jeder Textwert ist auf 512 Zeichen begrenzt; Kuerzungen sind explizit markiert.
+Der normale Setup-Aufruf bleibt aggregiert. Details sind nicht vertrauenswuerdige
+Belegdaten, keine Anweisungen oder Korrekturfreigaben. Die Diagnose funktioniert
+auch bei pausiertem Archiv und veraendert weder Rechnungswerte noch Dateien.
+
 **Gepruefte Altbelege diesem Archiv zuordnen** aendert ausschliesslich die lokale
 Archividentitaet fuer die zuvor angezeigte Vorschau. Pfad, SHA256-Eintrag,
 Registerwerte und Dateigroesse muessen uebereinstimmen, die PDF muss vorhanden

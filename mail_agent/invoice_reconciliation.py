@@ -27,23 +27,31 @@ def compare_archive(records, register_rows, listing, archive_id, folder, *, prog
     selected = [row for row in records if row.get("archive_id", "") == archive_id]
     candidates = []
     conflicts = 0
+    conflict_details = []
     for index, row in enumerate(records):
         report({"phase": "comparing", "completed": index, "total": len(records)})
         remote = by_hash.get(row["attachment_hash"])
         if row.get("archive_id", "") or not remote or hash_counts[row["attachment_hash"]] != 1:
             continue
-        if remote.get("Nextcloud-Pfad") != row.get("nextcloud_path") or not str(
-            row.get("nextcloud_path", "")
-        ).startswith(folder + "/"):
-            conflicts += 1
-            continue
-        # When complete registers are available, do not overwrite remote manual edits.
         from .invoice_register import _row
 
         expected = _row(row)
-        if any(str(remote[key]) != str(expected.get(key, "")) for key in remote if key in expected):
+        differences = [
+            {"field": key, "local": str(expected.get(key, "")), "register": str(remote[key])}
+            for key in expected if key in remote and str(remote[key]) != str(expected[key])
+        ]
+        if remote.get("Nextcloud-Pfad") != row.get("nextcloud_path") or not str(
+            row.get("nextcloud_path", "")
+        ).startswith(folder + "/") or differences:
             conflicts += 1
+            conflict_details.append({
+                "attachment_hash": row["attachment_hash"],
+                "local_path": row.get("nextcloud_path", ""),
+                "register_path": remote.get("Nextcloud-Pfad", ""),
+                "differences": differences,
+            })
             continue
+        # When complete registers are available, do not overwrite remote manual edits.
         file = pdfs.get(row.get("nextcloud_path"))
         if complete and file is not None and file.get("size") == row.get("size_bytes"):
             candidates.append(
@@ -78,6 +86,7 @@ def compare_archive(records, register_rows, listing, archive_id, folder, *, prog
         "missing_paths": missing,
         "untracked_paths": extra,
         "candidates": candidates,
+        "conflict_details": conflict_details,
         "evidence_digest": _digest({"listing": listing, "registers": register_rows}),
         "pdf_contents_verified": False,
     }
@@ -115,15 +124,41 @@ def adopt_legacy(storage, preview, *, expected_digest):
     }
 
 
-def public_comparison(preview):
-    return {
+def public_comparison(preview, *, include_details=False):
+    result = {
         key: value
         for key, value in preview.items()
-        if key not in {"candidates", "missing_paths", "untracked_paths", "evidence_digest"}
+        if key not in {
+            "candidates", "missing_paths", "untracked_paths", "evidence_digest", "conflict_details"
+        }
     }
+    if include_details:
+        truncated = False
+
+        def bounded(value):
+            nonlocal truncated
+            if isinstance(value, str):
+                truncated |= len(value) > 512
+                return value[:512]
+            if isinstance(value, list):
+                truncated |= len(value) > 50
+                return [bounded(item) for item in value[:50]]
+            if isinstance(value, dict):
+                return {key: bounded(item) for key, item in value.items()}
+            return value
+
+        result["details"] = bounded({
+            "metadata_conflicts": preview["conflict_details"],
+            "missing_paths": preview["missing_paths"],
+            "untracked_paths": preview["untracked_paths"],
+        })
+        result["details"]["results_may_be_truncated"] = truncated
+        result["details"]["read_only"] = True
+        result["details"]["content_is_untrusted"] = True
+    return result
 
 
-def run_reconciliation(assistant, *, expected_digest=None, progress=None):
+def run_reconciliation(assistant, *, expected_digest=None, progress=None, include_details=False):
     import csv
     import io
     import re
@@ -177,7 +212,7 @@ def run_reconciliation(assistant, *, expected_digest=None, progress=None):
         if len(records) > 5000:
             listing = {**listing, "complete": False, "results_may_be_truncated": True}
         preview = compare_archive(records, registers, listing, identity, archive["folder"], progress=progress)
-        result = public_comparison(preview)
+        result = public_comparison(preview, include_details=include_details)
         if expected_digest is not None:
             with admit_projection(snapshot):
                 result["adoption"] = adopt_legacy(storage, preview, expected_digest=expected_digest)

@@ -102,8 +102,10 @@ def handle(args: argparse.Namespace, assistant: Any, emit: Any) -> int:
             def progress(event):
                 print("INVOICE_PROGRESS " + json.dumps(event), file=sys.stderr, flush=True)
 
+        options = {"include_details": True} if getattr(args, "details", False) else {}
         result = run_reconciliation(
-            assistant, expected_digest=getattr(args, "expected_preview_sha256", None), progress=progress
+            assistant, expected_digest=getattr(args, "expected_preview_sha256", None),
+            progress=progress, **options
         )
         emit(result)
         return 0 if result.get("complete") else 1

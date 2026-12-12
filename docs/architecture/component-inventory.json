@@ -2472,7 +2472,7 @@
         "skills/personal-assistant/references/runtime-security.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-12-12T17:58:27+01:00",
+      "last_git_change": "2026-12-12T18:30:29+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -6316,7 +6316,8 @@
       "test_evidence": [
         "tests/ruff-baseline.json",
         "tests/test_invoice_csv_safety_m18.py",
-        "tests/test_invoice_ocr_register.py"
+        "tests/test_invoice_ocr_register.py",
+        "tests/test_invoice_reconciliation.py"
       ],
       "documentation_evidence": [],
       "line_coverage_percent": 96.34,

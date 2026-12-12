@@ -164,9 +164,9 @@ def test_public_cli_routes_archive_checks_and_adoption_to_native_handler(tmp_pat
 
     monkeypatch.setattr(cli, "run_invoice_external", legacy_route)
 
-    def reconcile(actual, *, expected_digest=None, progress=None):
+    def reconcile(actual, *, expected_digest=None, progress=None, include_details=False):
         assert actual is assistant
-        calls.append(expected_digest)
+        calls.append((expected_digest, include_details))
         return {"complete": True, "source": "native-archive-check"}
 
     monkeypatch.setattr(mail_agent.invoice_reconciliation, "run_reconciliation", reconcile)
@@ -175,5 +175,46 @@ def test_public_cli_routes_archive_checks_and_adoption_to_native_handler(tmp_pat
     assert '"source": "native-archive-check"' in capsys.readouterr().out
     digest = "a" * 64
     assert cli.main([*base, "adopt-legacy", "--expected-preview-sha256", digest, "--yes"]) == 0
-    assert calls == [None, digest]
-    assert closed == [True, True]
+    assert cli.main([*base, "reconcile", "--details"]) == 0
+    assert calls == [(None, False), (digest, False), (None, True)]
+    assert closed == [True, True, True]
+
+
+def test_conflict_details_are_opt_in_and_preserve_preview_digest(tmp_path):
+    from mail_agent.invoice_reconciliation import public_comparison
+    from mail_agent.invoice_register import _row
+
+    storage, rows, _, listing = fixture(tmp_path)
+    registers = [_row(rows[0])]
+    registers[0]['Rechnungsnummer'] = 'REMOTE-123'
+    preview = compare_archive(rows, registers, listing, 'archive-a', 'Belege')
+    public = public_comparison(preview)
+    assert 'details' not in public
+    detailed = public_comparison(preview, include_details=True)
+    assert detailed['digest'] == public['digest']
+    assert detailed['details']['metadata_conflicts'] == [{
+        'attachment_hash': 'a' * 64,
+        'local_path': 'Belege/2026/a.pdf',
+        'register_path': 'Belege/2026/a.pdf',
+        'differences': [{'field': 'Rechnungsnummer', 'local': '', 'register': 'REMOTE-123'}],
+    }]
+    assert detailed['details']['results_may_be_truncated'] is False
+    assert detailed['eligible_legacy_count'] == 0
+    assert dict(storage.get_invoice('a' * 64)) == rows[0]
+    storage.close()
+
+
+def test_diagnostic_details_bound_values_and_entries(tmp_path):
+    from mail_agent.invoice_reconciliation import public_comparison
+    storage, rows, registers, listing = fixture(tmp_path)
+    registers[0]['Nextcloud-Pfad'] = 'Belege/' + 'x' * 3000
+    listing['items'] = [{'kind': 'file', 'path': f'Belege/{n}.pdf', 'size': 10} for n in range(60)]
+    detailed = public_comparison(
+        compare_archive(rows, registers, listing, 'archive-a', 'Belege'), include_details=True
+    )
+    details = detailed['details']
+    assert len(details['untracked_paths']) == 50
+    assert len(details['metadata_conflicts'][0]['register_path']) <= 512
+    assert details['results_may_be_truncated'] is True
+    assert detailed['untracked_pdf_count'] == 60
+    storage.close()
