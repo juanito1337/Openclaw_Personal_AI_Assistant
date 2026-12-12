@@ -338,6 +338,7 @@ async function readInvoiceRuntime(connection, execute) {
 async function checkInvoiceArchive(connection, request, execute, onStderr) {
   const unknown = { complete: false, state: "unknown", code: "archive-check-unavailable" };
   if (!connection.invoice_archive?.configured) return unknown;
+  const timeoutSeconds = request.operation === "invoices.check" ? 180 : 35;
   let deadline;
   try {
     const argv = request.operation === "invoices.adopt"
@@ -345,9 +346,9 @@ async function checkInvoiceArchive(connection, request, execute, onStderr) {
       : ["invoices", "reconcile"];
     const result = await Promise.race([
       execute({ executable: "/opt/openclaw-agent/scripts/assistant.sh", argv, stdin: null },
-        { tool_timeout_seconds: 35, max_capture_bytes: 64 * 1024, max_error_bytes: 1024 },
+        { tool_timeout_seconds: timeoutSeconds, max_capture_bytes: 64 * 1024, max_error_bytes: 1024 },
         onStderr ? { onStderr, env: { ...process.env, OPENCLAW_INVOICE_PROGRESS: "1" } } : {}),
-      new Promise((_resolve, reject) => { deadline = setTimeout(() => reject(new Error("archive-check-timeout")), 40000); }),
+      new Promise((_resolve, reject) => { deadline = setTimeout(() => reject(new Error("archive-check-timeout")), (timeoutSeconds + 5) * 1000); }),
     ]);
     if (result.returncode === 124 || result.error === "tool-timeout") return { ...unknown, code: "archive-check-timeout" };
     if (![0, 1].includes(result.returncode)) return { ...unknown, code: "archive-check-command-failed" };

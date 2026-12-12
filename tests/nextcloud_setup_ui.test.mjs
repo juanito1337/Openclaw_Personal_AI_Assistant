@@ -479,14 +479,16 @@ test('invoice mailbox configuration is visible even before archive selection wit
 
 test('invoice checks start once and authenticated polling receives incremental evidence', async () => {
  const connection={...savedConnection(),account_id:'account-one',invoice_archive:{configured:true,archive_id:'archive-one',folder:'Belege'}};
- let finish,observer,calls=0;
+ let finish,observer,calls=0,executionBudget;
  const api=registration(async()=>connection,{invoiceRuntimeExecute:async(invocation,limits,options)=>{
   calls++;observer=options.onStderr;assert.equal(options.env.OPENCLAW_INVOICE_PROGRESS,'1');
+  executionBudget=limits.tool_timeout_seconds;
   assert.deepEqual(invocation.argv,['invoices','reconcile']);
   return new Promise(resolve=>finish=resolve);
  }});
  const call=operation=>dispatch(api,client(),{operation,parameters:{},proof:proof(operation,{})});
  assert.equal((await call('invoices.check'))[1].invoice_check.state,'running');
+ assert.equal(executionBudget,180);
  await call('invoices.check');assert.equal(calls,1);
  observer('INVOICE_PROGRESS {"phase":"registers","completed":1,"total":2}\n');
  assert.equal((await call('invoices.check-status'))[1].invoice_check.completed,1);
@@ -511,3 +513,14 @@ for (const [returncode,error,code] of [[2,undefined,'archive-check-command-faile
   assert.ok(!JSON.stringify(result).includes('private details'));
  });
 }
+
+
+test('legacy adoption keeps its existing shorter execution budget',async()=>{
+ let budget;
+ const api=registration(async()=>({...savedConnection(),invoice_archive:{configured:true,archive_id:'archive-one',folder:'Belege'}}),{
+  invoiceRuntimeExecute:async(invocation,limits)=>{budget=limits.tool_timeout_seconds;return {returncode:2,stdout:''};}
+ });
+ const parameters={expected_preview_sha256:'a'.repeat(64)};
+ await dispatch(api,client(),{operation:'invoices.adopt',parameters,proof:proof('invoices.adopt',parameters)});
+ assert.equal(budget,35);
+});

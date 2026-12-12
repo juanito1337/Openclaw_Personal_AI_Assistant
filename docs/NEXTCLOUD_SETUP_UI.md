@@ -451,8 +451,10 @@ Starten waehrend eines laufenden Checks erzeugt keinen weiteren Prozess.
 Abgeschlossen, unvollstaendig, fehlgeschlagen und unbekannt werden getrennt
 angezeigt. Bei Verbindungsverlust, Wechsel der Konto-/Archivbindung oder
 Gateway-Neustart gibt es keinen automatischen Neustart und keinen behaupteten
-Abschluss. Die bisherige Prozessgrenze (35 Sekunden, aeussere Grenze 40 Sekunden)
-bleibt erhalten. Fortschritt wird nur im Gateway-Speicher fuer maximal fuenf
+Abschluss. Der lesende Abgleich hat ein begrenztes Prozessbudget von 180 Sekunden
+(aeussere Grenze 185 Sekunden). Die separate Altbeleg-Zuordnung bleibt bei
+35 Sekunden (aeussere Grenze 40 Sekunden). Ein echter Abgleich mit 76 PDFs
+benoetigte 72 Sekunden; der fruehere gemeinsame 35-Sekunden-Abbruch war zu kurz. Fortschritt wird nur im Gateway-Speicher fuer maximal fuenf
 Minuten und gebunden an Administrator, Verbindung, Archiv und Richtlinienbindung
 gehalten; es werden keine Dateiinhalte oder Dateinamen als Fortschritt gespeichert.
 Ein tatsaechliches Prozesszeitlimit und ein fehlgeschlagener interner Aufruf
