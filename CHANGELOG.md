@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Rechnungserkennung schliesst Steuerkennnummern als Steuerbetragslabel aus und
+  liest Betragswerte nicht aus einer folgenden Kennnummernzeile. Zusammengesetzte
+  Rechnungsnummern mit einem vollstaendigen Datum bleiben ungeklärt statt bestaetigt.
+
 - Signatur- und Attestierungsveröffentlichung wiederholt fehlgeschlagene
   Sigstore-Aufrufe begrenzt mit Wartezeiten. Dauerfehler blockieren weiterhin
   die Veröffentlichung; alle Signatur- und Herkunftsprüfungen bleiben erhalten.

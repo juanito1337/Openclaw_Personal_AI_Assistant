@@ -43,6 +43,12 @@ _AMOUNT_TOKEN = re.compile(
 _PERCENT_TOKEN = re.compile(r"(?<!\d)([+-]?\d+(?:[.,]\d+)?)\s*%", re.IGNORECASE)
 _VAT_ID = re.compile(r"\b(?:DE\s*)?\d{9}\b", re.IGNORECASE)
 
+_TAX_IDENTIFIER_LABEL = re.compile(
+    r"\b(?:(?:ust|umsatzsteuer)[.\s-]*(?:id(?:nr)?|ident[.\s-]*nr|identifikationsnummer)"
+    r"|(?:vat|tax)[.\s-]*(?:id|number|no|registration(?:\s+number)?))\b",
+    re.IGNORECASE,
+)
+
 _INVOICE_NUMBER_LABELS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\brechnungsnummer\b", re.IGNORECASE),
     re.compile(r"\brechnungs?[-\s]*(?:nr|no)\.?\b", re.IGNORECASE),
@@ -653,6 +659,9 @@ class _AmountExtraction:
 
 def _amount_role(line: str) -> str:
     for role, patterns in _AMOUNT_ROLE_PATTERNS:
+        # Tax identifiers are not monetary labels, even if OCR groups their digits.
+        if role == "tax-amount" and _TAX_IDENTIFIER_LABEL.search(line):
+            continue
         if any(pattern.search(line) for pattern in patterns):
             return role
     return ""
@@ -744,6 +753,8 @@ def _amount_candidates(lines: list[str], *, text: str, source: str) -> tuple[lis
             and role != "tax-rate"
             and index + 1 < len(lines)
             and not _amount_role(lines[index + 1])
+            and not _has_number_label(lines[index + 1])
+            and not _TAX_IDENTIFIER_LABEL.search(lines[index + 1])
         ):
             search_lines.append((lines[index + 1], 1))
         for candidate_line, distance in search_lines:
@@ -990,11 +1001,13 @@ def _number_value(line: str, label_end: int) -> tuple[str, str]:
     return token[:100], _normalize_invoice_number(token[:100])
 
 
-def _number_exclusion(value: str) -> str:
+def _number_exclusion(value: str, *, raw_value: str = "") -> str:
     if not value:
         return "missing-value"
     if _parse_date(value):
         return "value-is-date"
+    if any(_parse_date(match.group(0)) for match in _DATE_TOKEN.finditer(raw_value or value)):
+        return "value-contains-date"
     if len(value) < 3 or len(value) > 64:
         return "invalid-length"
     if not any(character.isdigit() for character in value):
@@ -1032,7 +1045,7 @@ def _invoice_number_field(
             if not normalized and index + 1 < len(lines) and not _has_number_label(lines[index + 1]):
                 raw, normalized = _number_value(lines[index + 1], 0)
                 distance = 1
-            excluded = _number_exclusion(normalized)
+            excluded = _number_exclusion(normalized, raw_value=raw)
             candidate = FieldCandidate(
                 field="invoice_number",
                 role="invoice-number",
