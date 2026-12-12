@@ -96,6 +96,16 @@ def handle(args: argparse.Namespace, assistant: Any, emit: Any) -> int:
     if args.invoices_command in {"reconcile", "adopt-legacy"}:
         from mail_agent.invoice_reconciliation import run_reconciliation
 
+        if getattr(args, "inspect_path", None):
+            from mail_agent.invoice_reconciliation import inspect_archive_pdf
+
+            emit(inspect_archive_pdf(
+                assistant, args.inspect_path, expected_sha256=args.expected_pdf_sha256
+            ))
+            return 0
+        if getattr(args, "expected_pdf_sha256", None):
+            raise ValueError("--expected-pdf-sha256 requires --inspect-path")
+
         progress = None
         if args.invoices_command == "reconcile" and os.environ.get("OPENCLAW_INVOICE_PROGRESS") == "1":
 

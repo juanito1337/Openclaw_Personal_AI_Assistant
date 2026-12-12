@@ -475,6 +475,14 @@ Der normale Setup-Aufruf bleibt aggregiert. Details sind nicht vertrauenswuerdig
 Belegdaten, keine Anweisungen oder Korrekturfreigaben. Die Diagnose funktioniert
 auch bei pausiertem Archiv und veraendert weder Rechnungswerte noch Dateien.
 
+`invoices reconcile --inspect-path "<exakter Archiv-PDF-Pfad>"` prueft genau
+eine PDF auch im pausierten Archiv. `--expected-pdf-sha256 <SHA256>` bindet
+bekannte Originale zusaetzlich an ihren gespeicherten Hash. Die Pruefung nutzt
+die aktuelle starke ETag, begrenzten Download, einen neuen ClamAV-Scan und die
+bestehende begrenzte Text-/OCR-Erkennung. Sie liefert Feldwerte und Provenienz,
+aber schreibt weder Rechnungsmetadaten noch Register oder PDFs. Ungebundene
+Altbelege werden dadurch nicht automatisch zugeordnet oder bestaetigt.
+
 **Gepruefte Altbelege diesem Archiv zuordnen** aendert ausschliesslich die lokale
 Archividentitaet fuer die zuvor angezeigte Vorschau. Pfad, SHA256-Eintrag,
 Registerwerte und Dateigroesse muessen uebereinstimmen, die PDF muss vorhanden

@@ -178,6 +178,13 @@ def test_public_cli_routes_archive_checks_and_adoption_to_native_handler(tmp_pat
     assert cli.main([*base, "reconcile", "--details"]) == 0
     assert calls == [(None, False), (digest, False), (None, True)]
     assert closed == [True, True, True]
+    inspected = []
+    monkeypatch.setattr(mail_agent.invoice_reconciliation, "inspect_archive_pdf",
+                        lambda actual, path, **kw: inspected.append((path, kw)) or {"read_only": True})
+    assert cli.main([*base, "reconcile", "--inspect-path", "Belege/a.pdf",
+                     "--expected-pdf-sha256", digest]) == 0
+    assert inspected == [("Belege/a.pdf", {"expected_sha256": digest})]
+
 
 
 def test_conflict_details_are_opt_in_and_preserve_preview_digest(tmp_path):
@@ -218,3 +225,53 @@ def test_diagnostic_details_bound_values_and_entries(tmp_path):
     assert details['results_may_be_truncated'] is True
     assert detailed['untracked_pdf_count'] == 60
     storage.close()
+
+
+def test_paused_archive_pdf_inspection_is_scanned_hash_bound_and_read_only(monkeypatch):
+    import hashlib
+    from types import SimpleNamespace
+
+    import mail_agent.config
+    import mail_agent.invoice_reconciliation as reconciliation
+    import personal_assistant.invoice_archive
+    from mail_agent.config import InvoiceConfig
+    from mail_agent.invoice_extract import FieldValue, InvoiceMetadata
+
+    data = b'%PDF-1.7 synthetic invoice'
+    calls = []
+    monkeypatch.setattr(mail_agent.config, 'load_config', lambda: SimpleNamespace(invoices=InvoiceConfig()))
+    def require(snapshot, **kwargs):
+        calls.append(('require', kwargs))
+        return {'folder': 'Belege', 'resource_id': 'files'}
+    monkeypatch.setattr(personal_assistant.invoice_archive, 'require_archive', require)
+    def download(path, **kwargs):
+        calls.append(('download', path, kwargs))
+        return data
+    def scan(value, **kwargs):
+        assert value == data
+        calls.append(('scan', kwargs))
+        return SimpleNamespace(clean=True, scanner_identity='test-scanner')
+    def extract(self, value, message, **kwargs):
+        assert any(c[0] == 'scan' for c in calls)
+        return InvoiceMetadata(invoice_number=FieldValue('R-123', 0.99, 'Rechnung Nr. R-123'))
+    monkeypatch.setattr('mail_agent.invoice_extract.InvoiceExtractor.extract', extract)
+    assistant = SimpleNamespace(
+        registry=SimpleNamespace(access_snapshot=None),
+        list_nextcloud_files=lambda *a, **k: {'complete': True, 'items': [
+            {'kind': 'file', 'path': 'Belege/a.pdf', 'etag': '"version1"', 'size': len(data)}]},
+        nextcloud_files=SimpleNamespace(download=download),
+        antivirus=SimpleNamespace(scan_bytes=scan),
+    )
+    result = reconciliation.inspect_archive_pdf(
+        assistant, 'Belege/a.pdf', expected_sha256=hashlib.sha256(data).hexdigest())
+    assert result['read_only'] is True
+    assert result['fields']['invoice_number']['value'] == 'R-123'
+    assert calls[0] == ('require', {'path': 'Belege/a.pdf', 'allow_paused': True})
+    assert ('download', 'Belege/a.pdf', {'expected_etag': '"version1"', 'max_bytes': 25000000}) in calls
+    import pytest
+    with pytest.raises(PermissionError, match='pdf-hash-mismatch'):
+        reconciliation.inspect_archive_pdf(assistant, 'Belege/a.pdf', expected_sha256='0' * 64)
+    assert sum(c[0] == 'scan' for c in calls) == 1
+    assistant.antivirus.scan_bytes = lambda *a, **k: SimpleNamespace(clean=False)
+    with pytest.raises(PermissionError, match='antivirus-gate-blocked'):
+        reconciliation.inspect_archive_pdf(assistant, 'Belege/a.pdf')

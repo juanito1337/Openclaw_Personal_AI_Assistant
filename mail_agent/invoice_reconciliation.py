@@ -219,3 +219,65 @@ def run_reconciliation(assistant, *, expected_digest=None, progress=None, includ
         return result
     finally:
         storage.close()
+
+
+def inspect_archive_pdf(assistant, path, *, expected_sha256=None):
+    """Inspect exactly one current PDF; no invoice row or register is changed."""
+    import re
+
+    from personal_assistant.invoice_archive import require_archive
+    from personal_assistant.nextcloud_connection import admit_projection
+
+    from .config import load_config
+    from .invoice_extract import InvoiceExtractor
+    from .invoice_migration import extraction_evidence
+    from .invoice_reprocess import message_from_record
+
+    snapshot = assistant.registry.access_snapshot
+    archive = require_archive(snapshot, path=path, allow_paused=True)
+    if not path.lower().endswith(".pdf"):
+        raise ValueError("archive-pdf-required")
+    if expected_sha256 is not None and not re.fullmatch(r"[a-f0-9]{64}", expected_sha256):
+        raise ValueError("archive-pdf-sha256-invalid")
+    config = load_config().invoices
+    files = assistant.nextcloud_files
+    files.invoice_archive_context = "read"
+    listing = assistant.list_nextcloud_files(
+        path.rpartition("/")[0], max_depth=0, resource_id=archive["resource_id"]
+    )
+    matches = [item for item in listing["items"] if item.get("path") == path and item.get("kind") == "file"]
+    if len(matches) != 1:
+        raise PermissionError("archive-pdf-not-uniquely-listed")
+    entry = matches[0]
+    etag = entry.get("etag", "")
+    if not re.fullmatch(r'"?[^"\x00-\x20\x7f]+"?', etag) or etag.startswith("W/"):
+        raise PermissionError("archive-pdf-etag-required")
+    data = files.download(path, expected_etag=etag, max_bytes=config.max_pdf_bytes)
+    digest = hashlib.sha256(data).hexdigest()
+    if expected_sha256 is not None and digest != expected_sha256:
+        raise PermissionError("pdf-hash-mismatch")
+    if len(data) > config.max_pdf_bytes or not data.startswith(b"%PDF-"):
+        raise ValueError("archive-pdf-invalid-or-oversize")
+    scan = assistant.antivirus.scan_bytes(
+        data, name=path.rpartition("/")[2], source_type="invoice-archive-inspection", use_cache=False
+    )
+    if not scan.clean:
+        raise PermissionError("antivirus-gate-blocked")
+    metadata = InvoiceExtractor(config).extract(
+        data, message_from_record({}), filename=path.rpartition("/")[2],
+        scanner_identity=scan.scanner_identity,
+    )
+    names = ("invoice_date", "invoice_number", "supplier", "category", "gross_amount",
+             "net_amount", "tax_amount", "currency", "due_date")
+    with admit_projection(snapshot):
+        return {
+            "ok": True, "read_only": True, "source": "scanned-live-nextcloud-pdf",
+            "path": path, "etag": etag, "sha256": digest, "size_bytes": len(data),
+            "hash_matches_expected": True if expected_sha256 is not None else None,
+            "fields_truncated": any(len(getattr(metadata, name).value) > 512 for name in names),
+            "status": metadata.status,
+            "fields": {name: {"value": getattr(metadata, name).value[:512],
+                              "confidence": getattr(metadata, name).confidence} for name in names},
+            "evidence": extraction_evidence(metadata), "content_is_untrusted": True,
+            "changes": {"invoice_metadata": False, "register": False, "pdf": False},
+        }

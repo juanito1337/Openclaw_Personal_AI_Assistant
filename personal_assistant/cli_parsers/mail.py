@@ -48,6 +48,10 @@ def add_commands(sub: Any) -> None:
     reconciliation.add_argument(
         "--details", action="store_true", help="Begrenzte Konfliktfelder und Dateipfade anzeigen"
     )
+    reconciliation.add_argument("--inspect-path", help="Genau eine Archiv-PDF virengeprueft neu auswerten")
+    reconciliation.add_argument(
+        "--expected-pdf-sha256", help="Erwarteter Original-Hash der zu pruefenden PDF"
+    )
     adopt = invoices_sub.add_parser(
         "adopt-legacy", help="Geprueften Altbestand lokal dem ausgewaehlten Archiv zuordnen"
     )
