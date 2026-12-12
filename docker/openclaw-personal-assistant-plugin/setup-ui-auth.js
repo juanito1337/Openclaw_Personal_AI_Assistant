@@ -5,7 +5,7 @@
  * ui/src/api/gateway.ts and packages/gateway-client/src/device-auth.ts at the pin.
  */
 const OPERATIONS = new Set(["status", "login.start", "login.credentials", "login.poll", "login.cancel",
-  "connection.apply", "connection.refresh", "folders.list", "invoices.configure", "invoices.check", "invoices.adopt", "invoices.review", "invoices.correct", "talk.participants", "talk.configure", "access.preview", "access.apply"]);
+  "connection.apply", "connection.refresh", "folders.list", "invoices.configure", "invoices.check", "invoices.check-status", "invoices.adopt", "invoices.review", "invoices.correct", "talk.participants", "talk.configure", "access.preview", "access.apply"]);
 
 export function gatewayEndpoint(origin, basePath = "") {
   const url = new URL(origin);

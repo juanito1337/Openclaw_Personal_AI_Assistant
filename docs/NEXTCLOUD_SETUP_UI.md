@@ -436,10 +436,29 @@ Konfigurationszustand ist kein Laufnachweis. Beobachtungen laufen nach 24 Stunde
 ab; bei mehreren Anhaengen hat jede Stufe ihre eigene letzte Beobachtung. Eine
 Dublettenentscheidung ist ausdruecklich kein aktueller Bestandsnachweis.
 
-**Nextcloud-Bestand pruefen** liest die vorhandenen PDFs und Jahresregister und
+**Nextcloud-Bestand pruefen** erfasst die vorhandenen PDF-Pfade und liest die Jahresregister und
 vergleicht sie mit lokalen Metadaten. Die Uebersicht zeigt Fehlstellen, zusaetzliche
 PDFs, Groessenabweichungen, Metadatenkonflikte und zuordenbare Altbelege. Der
 Vergleich prueft Dateibestand und Metadaten, nicht den binaeren Inhalt jeder PDF.
+
+Die Bestandspruefung zeigt ihren echten Fortschritt: **Ordner erfassen** bleibt
+unbestimmt, solange die Gesamtmenge unbekannt ist. **Jahresregister pruefen** und
+**Datensaetze vergleichen** zeigen erledigte/gesamte Eintraege und den Prozentwert
+der jeweiligen Phase; dies ist keine Schaetzung der verbleibenden Zeit. Der
+Administratorstatus wird jede Sekunde authentisiert abgefragt. Wiederholtes
+Starten waehrend eines laufenden Checks erzeugt keinen weiteren Prozess.
+
+Abgeschlossen, unvollstaendig, fehlgeschlagen und unbekannt werden getrennt
+angezeigt. Bei Verbindungsverlust, Wechsel der Konto-/Archivbindung oder
+Gateway-Neustart gibt es keinen automatischen Neustart und keinen behaupteten
+Abschluss. Die bisherige Prozessgrenze (35 Sekunden, aeussere Grenze 40 Sekunden)
+bleibt erhalten. Fortschritt wird nur im Gateway-Speicher fuer maximal fuenf
+Minuten und gebunden an Administrator, Verbindung, Archiv und Richtlinienbindung
+gehalten; es werden keine Dateiinhalte oder Dateinamen als Fortschritt gespeichert.
+Der Altbeleg-Button erklaert, ob noch eine vollstaendige Pruefung fehlt, keine
+passenden Altbelege existieren oder doppelte Registerpruefsummen die Zuordnung
+blockieren. Die eigentliche Zuordnung bleibt eine separate ausdrueckliche Aktion.
+
 
 **Gepruefte Altbelege diesem Archiv zuordnen** aendert ausschliesslich die lokale
 Archividentitaet fuer die zuvor angezeigte Vorschau. Pfad, SHA256-Eintrag,

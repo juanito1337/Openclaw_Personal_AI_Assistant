@@ -85,3 +85,5 @@ body[data-control-ui-base-path] main { max-width: 1140px; padding-top: 24px; }
 [role="tabpanel"] { min-width: 0; padding-top: 8px; }
 
 #folders button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+
+#invoice-progress { width: 100%; max-width: 36rem; height: 1.2rem; }

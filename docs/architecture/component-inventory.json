@@ -2,7 +2,7 @@
   "schema_version": 1,
   "inventory_date": "2026-08-06",
   "source_scope": "all Python modules, shell entrypoints, skills, systemd units, migrations and Markdown documents",
-  "component_count": 684,
+  "component_count": 686,
   "classification_values": [
     "active",
     "compatibility",
@@ -2467,11 +2467,12 @@
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md",
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md",
         "docs/superpowers/plans/2026-12-11-nextcloud-setup-tabs.md",
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md",
         "skills/personal-assistant/references/groupware.md",
         "skills/personal-assistant/references/runtime-security.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-12-11T17:28:01+01:00",
+      "last_git_change": "2026-12-11T18:37:30+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -5009,6 +5010,24 @@
       "rollback_relevance": "none"
     },
     {
+      "path": "docs/superpowers/plans/2026-12-12-invoice-check-progress.md",
+      "types": [
+        "document"
+      ],
+      "owner": "Documentation Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [],
+      "line_coverage_percent": null,
+      "last_git_change": null,
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
       "path": "docs/superpowers/specs/2026-11-26-mail-production-gate-timeout-design.md",
       "types": [
         "document"
@@ -5182,6 +5201,26 @@
       ],
       "line_coverage_percent": null,
       "last_git_change": "2026-12-11T16:21:20+01:00",
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-12-invoice-check-progress-design.md",
+      "types": [
+        "document"
+      ],
+      "owner": "Documentation Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
+      ],
+      "line_coverage_percent": null,
+      "last_git_change": null,
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -5909,6 +5948,7 @@
         "tests/test_invoice_ocr_m104.py",
         "tests/test_invoice_ocr_register.py",
         "tests/test_invoice_read_availability.py",
+        "tests/test_invoice_reconciliation.py",
         "tests/test_invoice_reprocess_preview_m105.py",
         "tests/test_invoices_calendar_approval.py",
         "tests/test_learning_patterns.py",
@@ -6254,7 +6294,9 @@
       "test_evidence": [
         "tests/test_invoice_reconciliation.py"
       ],
-      "documentation_evidence": [],
+      "documentation_evidence": [
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
+      ],
       "line_coverage_percent": 46.51,
       "last_git_change": "2026-12-09T23:23:36+01:00",
       "runtime_telemetry": {
@@ -6351,7 +6393,8 @@
         "tests/test_invoices_calendar_approval.py"
       ],
       "documentation_evidence": [
-        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md"
+        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md",
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
       ],
       "line_coverage_percent": 73.23,
       "last_git_change": "2026-12-11T13:28:44+01:00",
@@ -6562,7 +6605,8 @@
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md",
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md",
         "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md",
-        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md"
+        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md",
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
       ],
       "line_coverage_percent": 9.05,
       "last_git_change": "2026-08-08T11:13:16+02:00",
@@ -7546,6 +7590,7 @@
         "tests/test_incremental_sync_m163.py",
         "tests/test_invoice_backlog_audit_m107.py",
         "tests/test_invoice_mail_status.py",
+        "tests/test_invoice_reconciliation.py",
         "tests/test_invoice_reprocess_apply_m106.py",
         "tests/test_invoice_reprocess_preview_m105.py",
         "tests/test_learning_patterns.py",
@@ -7705,12 +7750,14 @@
         "tests/mypy-baseline.json",
         "tests/ruff-baseline.json",
         "tests/test_invoice_backlog_audit_m107.py",
+        "tests/test_invoice_reconciliation.py",
         "tests/test_invoice_reprocess_apply_m106.py",
         "tests/test_invoice_reprocess_preview_m105.py",
         "tests/test_nextcloud_workspace_tools.py"
       ],
       "documentation_evidence": [
-        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md"
+        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md",
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
       ],
       "line_coverage_percent": 37.07,
       "last_git_change": "2026-12-09T23:23:36+01:00",
@@ -8073,7 +8120,8 @@
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md",
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md",
         "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md",
-        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md"
+        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md",
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
       ],
       "line_coverage_percent": 100.0,
       "last_git_change": "2026-08-22T23:19:22+02:00",
@@ -8919,7 +8967,8 @@
         "mail_agent/nextcloud.py"
       ],
       "test_evidence": [
-        "tests/test_invoice_archive.py"
+        "tests/test_invoice_archive.py",
+        "tests/test_invoice_reconciliation.py"
       ],
       "documentation_evidence": [
         "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md"
@@ -9615,10 +9664,11 @@
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md",
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md",
         "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md",
-        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md"
+        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md",
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
       ],
-      "line_coverage_percent": 81.26,
-      "last_git_change": "2026-12-09T23:23:36+01:00",
+      "line_coverage_percent": 81.01,
+      "last_git_change": "2026-12-11T18:00:40+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -9641,7 +9691,7 @@
         "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md"
       ],
       "line_coverage_percent": 92.23,
-      "last_git_change": "2026-12-09T23:23:36+01:00",
+      "last_git_change": "2026-12-11T18:00:40+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -10549,7 +10599,8 @@
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md",
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md",
         "docs/superpowers/plans/2026-11-29-nextcloud-folder-overview.md",
-        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md"
+        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md",
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
       ],
       "line_coverage_percent": 18.37,
       "last_git_change": "2026-08-06T15:45:31+02:00",
@@ -10837,7 +10888,8 @@
         "tests/ruff-baseline.json"
       ],
       "documentation_evidence": [
-        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md"
+        "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md",
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
       ],
       "line_coverage_percent": 100.0,
       "last_git_change": "2026-12-09T23:23:36+01:00",
@@ -14589,7 +14641,7 @@
         "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-12-09T23:23:36+01:00",
+      "last_git_change": "2026-12-11T18:00:40+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -14880,7 +14932,9 @@
       "classification": "active",
       "productive_callers": [],
       "test_evidence": [],
-      "documentation_evidence": [],
+      "documentation_evidence": [
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
+      ],
       "line_coverage_percent": null,
       "last_git_change": "2026-12-09T23:23:36+01:00",
       "runtime_telemetry": {

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from typing import Any
@@ -95,7 +96,15 @@ def handle(args: argparse.Namespace, assistant: Any, emit: Any) -> int:
     if args.invoices_command in {"reconcile", "adopt-legacy"}:
         from mail_agent.invoice_reconciliation import run_reconciliation
 
-        result = run_reconciliation(assistant, expected_digest=getattr(args, "expected_preview_sha256", None))
+        progress = None
+        if args.invoices_command == "reconcile" and os.environ.get("OPENCLAW_INVOICE_PROGRESS") == "1":
+
+            def progress(event):
+                print("INVOICE_PROGRESS " + json.dumps(event), file=sys.stderr, flush=True)
+
+        result = run_reconciliation(
+            assistant, expected_digest=getattr(args, "expected_preview_sha256", None), progress=progress
+        )
         emit(result)
         return 0 if result.get("complete") else 1
     if args.invoices_command == "files":

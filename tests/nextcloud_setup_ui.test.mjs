@@ -476,3 +476,25 @@ test('invoice mailbox configuration is visible even before archive selection wit
   assert.deepEqual(result[1].invoice_runtime.mail_folders, mail_folders);
   assert.equal(result[1].invoice_runtime.state, 'unknown');
 });
+
+test('invoice checks start once and authenticated polling receives incremental evidence', async () => {
+ const connection={...savedConnection(),account_id:'account-one',invoice_archive:{configured:true,archive_id:'archive-one',folder:'Belege'}};
+ let finish,observer,calls=0;
+ const api=registration(async()=>connection,{invoiceRuntimeExecute:async(invocation,limits,options)=>{
+  calls++;observer=options.onStderr;assert.equal(options.env.OPENCLAW_INVOICE_PROGRESS,'1');
+  assert.deepEqual(invocation.argv,['invoices','reconcile']);
+  return new Promise(resolve=>finish=resolve);
+ }});
+ const call=operation=>dispatch(api,client(),{operation,parameters:{},proof:proof(operation,{})});
+ assert.equal((await call('invoices.check'))[1].invoice_check.state,'running');
+ await call('invoices.check');assert.equal(calls,1);
+ observer('INVOICE_PROGRESS {"phase":"registers","completed":1,"total":2}\n');
+ assert.equal((await call('invoices.check-status'))[1].invoice_check.completed,1);
+ const value={schema_version:1,folder:'Belege',archive_id:'archive-one',complete:true,digest:'a'.repeat(64)};
+ for(const key of ['remote_pdf_count','register_row_count','selected_record_count','legacy_record_count','eligible_legacy_count','metadata_conflict_count','duplicate_register_hash_count','size_mismatch_count','missing_pdf_count','untracked_pdf_count']) value[key]=0;
+ finish({returncode:0,stdout:JSON.stringify(value),stdout_truncated:false});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal((await call('invoices.check-status'))[1].invoice_check.state,'completed');
+ connection.revision='changed';
+ assert.equal((await call('invoices.check-status'))[1].invoice_check.state,'unknown');
+});

@@ -3,7 +3,7 @@ import { createSetupGateway } from "./setup-ui-auth.js";
 // All server names, resource metadata and errors are untrusted text, never HTML.
 const $ = id => document.getElementById(id);
 const state = { authenticated: false, busy: false, current: null, flow: null, ready: null, participantRooms: "" };
-let invoiceSelection = null, invoiceExpiryTimer;
+let invoiceSelection = null, invoiceExpiryTimer, invoicePollTimer, invoicePollWake;
 let gateway, talkExpiryTimer, diagnosticsExpiryTimer, folderExpiryTimer, showDiagnostics, showFolder;
 let talkReceivedAt = 0, overviewReceivedAt = 0, fileBrowseReceivedAt = 0, overviewExpiryTimer, overviewRefreshState;
 const access = { edits: new Map(), inspectedFolders: new Map(), rows: [], preview: null, blocked: false };
@@ -66,6 +66,12 @@ function failure(error) { $("error").textContent = error?.message || "Die Einric
 function disconnected() {
   $("app-password").value = "";
   state.authenticated = false; $("actions").disabled = true;
+  window.clearTimeout(invoicePollTimer); invoicePollWake?.(); invoicePollWake = null;
+  if (state.current?.invoice_check?.state === "running") {
+    state.current.invoice_check = { state: "unknown" };
+    delete state.current.invoice_comparison;
+  }
+  renderInvoiceComparison();
   $("connect").disabled = false; $("connect").hidden = false; $("reload").hidden = true;
   $("auth-status").textContent = "Nicht verbunden – erneut mit OpenClaw verbinden";
   clearAccessDraft(); renderAccess();
@@ -1058,16 +1064,72 @@ function renderInvoiceReview() {
 function renderInvoiceComparison() {
   const view = state.current?.invoice_comparison, target = $("invoice-comparison");
   target.replaceChildren();
-  $("invoice-adopt").disabled = !(view?.complete && view.eligible_legacy_count > 0 && !view.duplicate_register_hash_count);
+  const check = state.current?.invoice_check;
+  const running = check?.state === "running";
+  const allowed = state.authenticated && (!check || check.state === "completed")
+    && view?.complete && view.eligible_legacy_count > 0 && !view.duplicate_register_hash_count;
+  $("invoice-adopt").disabled = !allowed;
+  $("invoice-check").disabled = running || !state.current?.invoice_archive?.configured;
+  const reason = !state.authenticated ? "Zum Prüfen und Zuordnen erneut mit OpenClaw verbinden."
+    : running ? "Die Bestandsprüfung läuft. Die Zuordnung ist bis zum Ergebnis gesperrt."
+    : check && check.state !== "completed" ? "Keine vollständige aktuelle Prüfung belegt. Bestand erneut prüfen."
+    : !view?.complete ? "Zuerst den Bestand vollständig prüfen."
+    : view.duplicate_register_hash_count ? "Doppelte Prüfsummen im Register verhindern die Zuordnung."
+    : !view.eligible_legacy_count ? "Keine passenden Altbelege zum Zuordnen gefunden."
+    : "Passende Altbelege können jetzt diesem Archiv zugeordnet werden.";
+  $("invoice-adopt-reason").textContent = reason;
+  const bar = $("invoice-progress"), text = $("invoice-progress-text");
+  bar.hidden = !running; bar.removeAttribute("value");
+  if (running) {
+    const labels = { listing: "Ordner erfassen", registers: "Jahresregister prüfen", comparing: "Datensätze vergleichen" };
+    const measured = ["registers", "comparing"].includes(check.phase) && Number.isSafeInteger(check.total)
+      && check.total > 0 && Number.isSafeInteger(check.completed) && check.completed >= 0 && check.completed <= check.total;
+    const percent = measured ? Math.floor(check.completed * 100 / check.total) : null;
+    if (measured) bar.value = percent;
+    text.textContent = `${labels[check.phase] || "Bestandsprüfung läuft"}${measured
+      ? `: ${percent} % – ${check.completed} von ${check.total} geprüft (aktuelle Phase).`
+      : check.total === 0 ? ": Keine Einträge in dieser Phase." : " – Gesamtmenge noch unbekannt."}`;
+  } else {
+    const labels = { completed: "Bestandsprüfung abgeschlossen.", incomplete: "Bestandsprüfung unvollständig. Die angezeigten Ergebnisse decken nicht den gesamten Bestand ab.",
+      failed: "Bestandsprüfung fehlgeschlagen oder Zeitlimit erreicht. Verbindung und Zugriffe prüfen; danach erneut starten.",
+      unknown: "Fortschritt unbekannt, zum Beispiel nach einem Verbindungswechsel oder Neustart. Keine automatische Wiederholung.",
+      busy: "Eine andere Bestandsprüfung läuft bereits. Bitte später erneut starten." };
+    text.textContent = labels[check?.state] || "";
+  }
   if (!view?.observed_at) { target.textContent = "Noch kein aktueller Bestandsabgleich. Bei einem fehlgeschlagenen Versuch erneut prüfen."; return; }
   target.append(node("p", `Bestandsabgleich: ${view.complete ? "vollständig" : "unvollständig"} · ${new Date(view.observed_at * 1000).toLocaleString("de-DE")}`));
   for (const [key,label] of [["remote_pdf_count","PDFs in Nextcloud"],["register_row_count","Registereinträge"],["eligible_legacy_count","Zuordenbare Altbelege"],["missing_pdf_count","Fehlende PDF-Pfade"],["untracked_pdf_count","Nicht zugeordnete PDFs"],["metadata_conflict_count","Abweichende Metadaten"],["size_mismatch_count","Abweichende Dateigrößen"]]) target.append(node("p", `${label}: ${view[key]}`));
   if (Number.isSafeInteger(view.associated)) target.append(node("p", `${view.associated} Altbelege zugeordnet. Bestand erneut prüfen.`));
 }
 $("invoice-check").addEventListener("click", () => run(async () => {
-  const requestedAt = performance.now();
-  renderStatus(await gateway.call("invoices.check", {}), requestedAt);
-  message("Bestandsprüfung abgeschlossen; das Ergebnis steht unter Rechnungen.");
+  const activeGateway = gateway;
+  try {
+    let requestedAt = performance.now();
+    let result = await activeGateway.call("invoices.check", {});
+    while (state.authenticated && gateway === activeGateway) {
+      renderStatus(result, requestedAt);
+      if (result.invoice_check?.state !== "running") break;
+      message("Bestandsprüfung läuft – Fortschritt unter Rechnungen.");
+      await new Promise(resolve => {
+        invoicePollWake = resolve;
+        invoicePollTimer = window.setTimeout(resolve, 1000);
+      });
+      invoicePollWake = null;
+      if (!state.authenticated || gateway !== activeGateway) return;
+      requestedAt = performance.now();
+      result = await activeGateway.call("invoices.check-status", {});
+    }
+    if (state.authenticated && gateway === activeGateway) message($("invoice-progress-text").textContent);
+  } catch (error) {
+    if (gateway === activeGateway && state.current) {
+      state.current.invoice_check = { state: "unknown" };
+      delete state.current.invoice_comparison;
+      renderInvoiceComparison();
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(invoicePollTimer); invoicePollWake = null;
+  }
 }));
 $("invoice-adopt").addEventListener("click", () => run(async () => {
   const preview = state.current?.invoice_comparison;

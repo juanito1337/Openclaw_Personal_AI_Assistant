@@ -92,8 +92,10 @@
 <details><summary>Bereits vorhandene Rechnungen prüfen und zuordnen</summary>
 <p>Dieser zusätzliche Schritt ist für Belege gedacht, die schon im Ablageordner liegen. Für die reine Ordnerauswahl ist er nicht erforderlich.</p>
 <button id="invoice-check" type="button" class="secondary">Nextcloud-Bestand prüfen</button>
+<div id="invoice-progress-status" role="status" aria-live="polite"><p id="invoice-progress-text"></p><progress id="invoice-progress" max="100" aria-label="Fortschritt der aktuellen Prüfphase" hidden></progress></div>
 <div id="invoice-comparison" aria-live="polite">Noch kein aktueller Bestandsabgleich.</div>
 <button id="invoice-adopt" type="button" disabled>Geprüfte Altbelege diesem Archiv zuordnen</button>
+<p id="invoice-adopt-reason" class="muted"></p>
 <p class="muted">Die Zuordnung übernimmt nur übereinstimmende lokale Metadaten und Registereinträge. Sie verändert keine PDF und keine Rechnungswerte. Fehlende Dateien bleiben als Abweichung sichtbar.</p>
 </details>
 <h3>Rechnungen mit Klärungsbedarf</h3>

@@ -1458,3 +1458,51 @@ test("direct invoice save preserves entered settings across a probe revision ref
     assert.equal($("invoice-enabled").checked, true);
   });
 });
+
+test('invoice check shows measured phase progress and enables adoption only after complete evidence', async () => {
+ const current=overviewCurrent();current.invoice_archive={configured:true,folder:'Belege',file_id:'1',archive_id:'archive'};
+ let polls=0;
+ await withUi({current,respond:operation=>{
+  if(operation==='invoices.check') return {...current,invoice_check:{state:'running',phase:'listing',completed:0,total:null}};
+  if(operation==='invoices.check-status') {
+   polls++;
+   if(polls===1) return {...current,invoice_check:{state:'running',phase:'registers',completed:1,total:2}};
+   return {...current,invoice_check:{state:'completed',phase:'comparing',completed:2,total:2},invoice_comparison:{complete:true,observed_at:Date.now()/1000,eligible_legacy_count:1,duplicate_register_hash_count:0,digest}};
+  }
+ }},async({$,advanceTime})=>{
+  const pending=$('invoice-check').trigger('click');
+  await waitFor(()=>$('invoice-progress-text')?.textContent.includes('Ordner erfassen'));
+  assert.equal($('invoice-progress').value,undefined);
+  assert.equal($('invoice-adopt').disabled,true);
+  advanceTime(1000);
+  await waitFor(()=>$('invoice-progress-text').textContent.includes('50 %'));
+  assert.match($('invoice-progress-text').textContent,/1 von 2/);
+  assert.equal($('invoice-progress').value,50);
+  advanceTime(1000);await pending;
+  assert.match($('invoice-progress-text').textContent,/abgeschlossen/);
+  assert.equal($('invoice-adopt').disabled,false);
+ });
+});
+
+for (const state of ['incomplete','failed','unknown']) test(`invoice ${state} never shows successful completion or unlocks adoption`,async()=>{
+ const current=overviewCurrent();current.invoice_archive={configured:true,folder:'Belege'};
+ await withUi({current,respond:operation=>operation==='invoices.check'?{...current,invoice_check:{state,phase:'comparing',completed:1,total:1}}:undefined},async({$})=>{
+  await $('invoice-check').trigger('click');
+  assert.equal($('invoice-adopt').disabled,true);
+  assert.equal($('invoice-progress').hidden,true);
+  assert.ok($('invoice-adopt-reason').textContent.length>0);
+  assert.ok(!$('notice').textContent.includes('Bestandsprüfung abgeschlossen'));
+ });
+});
+
+test('disconnect stops invoice polling without automatic restart or a completion claim',async()=>{
+ const current=overviewCurrent();current.invoice_archive={configured:true,folder:'Belege'};
+ await withUi({current,respond:operation=>operation==='invoices.check'?{...current,invoice_check:{state:'running',phase:'listing',completed:0,total:null}}:undefined},async({$,sockets,operations,advanceTime})=>{
+  const pending=$('invoice-check').trigger('click');
+  await waitFor(()=>$('invoice-progress-text')?.textContent.includes('Ordner erfassen'));
+  sockets[0].close();advanceTime(1000);await pending;
+  assert.equal(operations.filter(o=>o.operation==='invoices.check-status').length,0);
+  assert.equal($('invoice-adopt').disabled,true);
+  assert.match($('invoice-progress-text').textContent,/Verbindung|unbekannt/);
+ });
+});

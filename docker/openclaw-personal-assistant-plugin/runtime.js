@@ -409,6 +409,7 @@ export async function spawnJson(invocation, limits, options = {}) {
     });
     child.stderr?.on("data", (chunk) => {
       stderr = bounded(stderr + String(chunk), limits.max_error_bytes);
+      options.onStderr?.(chunk);
     });
     child.on("error", (error) => finish({ returncode: 127, stdout: Buffer.concat(stdoutChunks).toString("utf8"), stderr, error: error.message }));
     child.on("close", (code, signal) => {

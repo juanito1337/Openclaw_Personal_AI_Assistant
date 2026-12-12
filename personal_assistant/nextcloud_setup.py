@@ -493,7 +493,7 @@ class NextcloudSetupService:
             self._prune()
             if operation == "status":
                 return self.status(parameters)
-            if operation in {"invoices.check", "invoices.review"}:
+            if operation in {"invoices.check", "invoices.check-status", "invoices.review"}:
                 if parameters:
                     raise OnboardingError("invalid-parameters")
                 return self.status()

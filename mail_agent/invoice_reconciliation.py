@@ -13,7 +13,8 @@ def _digest(value):
     ).hexdigest()
 
 
-def compare_archive(records, register_rows, listing, archive_id, folder):
+def compare_archive(records, register_rows, listing, archive_id, folder, *, progress=None):
+    report = progress or (lambda event: None)
     pdfs = {
         row["path"]: row
         for row in listing.get("items", [])
@@ -26,7 +27,8 @@ def compare_archive(records, register_rows, listing, archive_id, folder):
     selected = [row for row in records if row.get("archive_id", "") == archive_id]
     candidates = []
     conflicts = 0
-    for row in records:
+    for index, row in enumerate(records):
+        report({"phase": "comparing", "completed": index, "total": len(records)})
         remote = by_hash.get(row["attachment_hash"])
         if row.get("archive_id", "") or not remote or hash_counts[row["attachment_hash"]] != 1:
             continue
@@ -47,6 +49,7 @@ def compare_archive(records, register_rows, listing, archive_id, folder):
             candidates.append(
                 {"id": row["id"], "attachment_hash": row["attachment_hash"], "record_digest": _digest(row)}
             )
+    report({"phase": "comparing", "completed": len(records), "total": len(records)})
     register_paths = {row.get("Nextcloud-Pfad", "") for row in register_rows}
     known_paths = register_paths | {row["nextcloud_path"] for row in selected}
     missing = sorted(path for path in known_paths if path not in pdfs)
@@ -120,7 +123,7 @@ def public_comparison(preview):
     }
 
 
-def run_reconciliation(assistant, *, expected_digest=None):
+def run_reconciliation(assistant, *, expected_digest=None, progress=None):
     import csv
     import io
     import re
@@ -131,19 +134,25 @@ def run_reconciliation(assistant, *, expected_digest=None):
     from .config import load_config
     from .storage import Storage
 
+    report = progress or (lambda event: None)
     snapshot = assistant.registry.access_snapshot
     archive = require_archive(snapshot, allow_paused=True)
     identity = archive_identity(snapshot)
     files = assistant.nextcloud_files
     files.invoice_archive_context = "read"
+    report({"phase": "listing", "completed": 0, "total": None})
     listing = assistant.list_nextcloud_files(
         archive["folder"], max_depth=3, resource_id=archive["resource_id"]
     )
     registers = []
+    register_items = []
     for item in listing["items"]:
         relative = item["path"][len(archive["folder"]) + 1 :]
         if item.get("kind") != "file" or not re.fullmatch(r"(20\d{2}|2100)/Rechnungen_\1\.csv", relative):
             continue
+        register_items.append(item)
+    report({"phase": "registers", "completed": 0, "total": len(register_items)})
+    for index, item in enumerate(register_items, 1):
         etag = item.get("etag", "")
         if not re.fullmatch(r'"?[^"\x00-\x20\x7f]+"?', etag) or etag.startswith("W/"):
             raise PermissionError("archive-register-etag-required")
@@ -155,6 +164,7 @@ def run_reconciliation(assistant, *, expected_digest=None):
         if len(rows) > 5000 or any(not re.fullmatch(r"[a-f0-9]{64}", row.get("SHA256", "")) for row in rows):
             raise PermissionError("archive-register-row-invalid")
         registers.extend(rows)
+        report({"phase": "registers", "completed": index, "total": len(register_items)})
     config = load_config()
     storage = Storage(config.runtime.database, read_only=expected_digest is None)
     try:
@@ -166,7 +176,7 @@ def run_reconciliation(assistant, *, expected_digest=None):
         ]
         if len(records) > 5000:
             listing = {**listing, "complete": False, "results_may_be_truncated": True}
-        preview = compare_archive(records, registers, listing, identity, archive["folder"])
+        preview = compare_archive(records, registers, listing, identity, archive["folder"], progress=progress)
         result = public_comparison(preview)
         if expected_digest is not None:
             with admit_projection(snapshot):

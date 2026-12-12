@@ -3,6 +3,7 @@
  * authenticated Gateway RPC; no generic agent tool or HTTP credential bridge.
  */
 import http from "node:http";
+import { createInvoiceChecks } from "./invoice-check-progress.js";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { spawnJson } from "./runtime.js";
@@ -19,6 +20,7 @@ export const SETUP_OPERATIONS = Object.freeze({
   "connection.refresh": { expected_revision: "revision" },
   "folders.list": { path: "path" },
   "invoices.check": {},
+  "invoices.check-status": {},
   "invoices.review": {},
   "invoices.correct": { attachment_hash: "digest", expected_record_sha256: "digest", date: "formText", number: "formText", supplier: "formText", category: "formText", gross: "formText", net: "formText", tax: "formText", currency: "formText", due_date: "formText" },
   "invoices.adopt": { expected_preview_sha256: "digest" },
@@ -333,7 +335,7 @@ async function readInvoiceRuntime(connection, execute) {
   finally { clearTimeout(deadline); }
 }
 
-async function checkInvoiceArchive(connection, request, execute) {
+async function checkInvoiceArchive(connection, request, execute, onStderr) {
   const unknown = { complete: false, state: "unknown", code: "archive-check-unavailable" };
   if (!connection.invoice_archive?.configured) return unknown;
   let deadline;
@@ -343,7 +345,8 @@ async function checkInvoiceArchive(connection, request, execute) {
       : ["invoices", "reconcile"];
     const result = await Promise.race([
       execute({ executable: "/opt/openclaw-agent/scripts/assistant.sh", argv, stdin: null },
-        { tool_timeout_seconds: 35, max_capture_bytes: 64 * 1024, max_error_bytes: 1024 }),
+        { tool_timeout_seconds: 35, max_capture_bytes: 64 * 1024, max_error_bytes: 1024 },
+        onStderr ? { onStderr, env: { ...process.env, OPENCLAW_INVOICE_PROGRESS: "1" } } : {}),
       new Promise((_resolve, reject) => { deadline = setTimeout(() => reject(new Error()), 40000); }),
     ]);
     if (![0, 1].includes(result.returncode) || result.stdout_truncated || typeof result.stdout !== "string" || Buffer.byteLength(result.stdout) > 64 * 1024) return unknown;
@@ -399,15 +402,21 @@ export function registerSetupUi(api, options = {}) {
   const backend = options.backend ?? setupBackendRequest;
   const runtimeExecute = options.runtimeExecute ?? spawnJson;
   const invoiceRuntimeExecute = options.invoiceRuntimeExecute ?? spawnJson;
+  const invoiceChecks = createInvoiceChecks((connection, request, onStderr) =>
+    checkInvoiceArchive(connection, request, invoiceRuntimeExecute, onStderr));
   api.registerGatewayMethod(SETUP_RPC, async ({ params, client, respond }) => {
     try {
       const actor = operatorActor(client);
       const request = validateSetupRequest(params);
       const proof = validateSetupProof(params.proof, request, actor);
       const result = await backend({ ...request, actor, proof });
-      if (["invoices.review", "invoices.correct"].includes(request.operation) && result.connected === true) {
+      if (["invoices.check", "invoices.check-status"].includes(request.operation)) {
+        const check = request.operation === "invoices.check"
+          ? invoiceChecks.start(actor, result, request) : invoiceChecks.status(actor, result);
+        respond(true, { ...result, ...check });
+      } else if (["invoices.review", "invoices.correct"].includes(request.operation) && result.connected === true) {
         respond(true, { ...result, invoice_review: await invoiceReview(result, request, invoiceRuntimeExecute) });
-      } else if (["invoices.check", "invoices.adopt"].includes(request.operation) && result.connected === true) {
+      } else if (request.operation === "invoices.adopt" && result.connected === true) {
         respond(true, { ...result, invoice_comparison: await checkInvoiceArchive(result, request, invoiceRuntimeExecute) });
       } else if (RUNTIME_OPERATIONS.has(request.operation) && result.connected === true) {
         const [talk_runtime, invoice_runtime] = await Promise.all([
