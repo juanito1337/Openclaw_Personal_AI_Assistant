@@ -192,7 +192,7 @@ def test_review_target_uses_received_date_not_guessed_invoice_date(tmp_path: Pat
     assert manager._target_folder(message(), metadata).endswith("Pruefen/2026/07")
 
 
-def test_safe_invoice_date_controls_folder_even_when_optional_metadata_is_missing() -> None:
+def test_unresolved_required_metadata_routes_to_review_even_with_safe_date() -> None:
     manager = object.__new__(InvoiceManager)
     manager.settings = type("Settings", (), {"folder": "Assistent/Rechnungen", "organize_by_year_month": True})()
     manager.config = type("Config", (), {"invoices": InvoiceConfig(review_subfolder="Pruefen")})()
@@ -201,7 +201,7 @@ def test_safe_invoice_date_controls_folder_even_when_optional_metadata_is_missin
         status="review",
         issues=["Bruttobetrag nicht eindeutig"],
     )
-    assert manager._target_folder(message(), metadata) == "Assistent/Rechnungen/2026/06"
+    assert manager._target_folder(message(), metadata).startswith("Assistent/Rechnungen/Pruefen/")
 
 
 def test_native_pdf_text_with_safe_date_does_not_trigger_ocr() -> None:

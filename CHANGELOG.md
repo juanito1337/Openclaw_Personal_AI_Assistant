@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Unklare Rechnungen erhalten nach PDF-Text und OCR eine begrenzte Zweitpruefung
+  ueber das konfigurierte Ollama-Modell. Ein Rechnungs-Prompt verlangt woertliche
+  Belegstellen; erfundene Werte, bekannte Widersprueche und unplausible Summen
+  bleiben in Pruefung. Eindeutige lokale Ergebnisse benoetigen keinen Modellaufruf.
+  Bestaetigte Belege werden nach Rechnungsdatum einsortiert; verbleibende Prueffaelle
+  landen unter Pruefen. Diagnose zeigt Modellnutzung und Ergebnis ohne Rohtext.
+
 - Rechnungserkennung schliesst Steuerkennnummern als Steuerbetragslabel aus und
   liest Betragswerte nicht aus einer folgenden Kennnummernzeile. Zusammengesetzte
   Rechnungsnummern mit einem vollstaendigen Datum bleiben ungeklärt statt bestaetigt.

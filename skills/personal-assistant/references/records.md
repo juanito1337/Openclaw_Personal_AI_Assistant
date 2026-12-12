@@ -7,10 +7,20 @@ questions about known invoices; memory and workspace search cannot establish an
 empty register. Use only registered `invoices` commands. Native PDF text is read
 first. Local Tesseract OCR is a bounded fallback only while invoice date, invoice
 number, gross amount or a document-backed supplier remains missing or unusable;
-complete usable required fields must not trigger OCR. The confirmed invoice date
+complete usable required fields must not trigger OCR. If the final local result
+is still review, the configured Ollama coordinator performs one bounded invoice
+second pass (30 seconds queue, 90 seconds inference, 5 seconds transport margin).
+The invoice-specific prompt receives at most 12000 native and 12000 OCR characters;
+truncation is explicit. Every proposed field needs a literal document quotation.
+Validate that quotation, field role, normalization, known confirmed values and final
+arithmetic before using it. Unknown, contradictory or unavailable model results
+remain review; a model answer never directly selects a filesystem path. Technical
+evidence exposes model use/outcome without document text. The confirmed invoice date
 comes from the PDF, never only from mail date, filename,
-service/delivery/due date. A safe date controls `YYYY/MM` even when optional fields
-are absent; only an unsafe date routes the PDF to review.
+service/delivery/due date. Confirmed metadata controls `YYYY/MM` through the invoice date. Any final review
+result routes the PDF to `Pruefen/YYYY/MM` using the incoming message date, even
+when its invoice date alone was recognized. Optional fields need not all be filled
+for a confirmed result.
 
 `invoices status`, `list`, `review` and `audit` remain available when automatic
 archiving is disabled, including after managed Nextcloud account onboarding.
@@ -166,8 +176,9 @@ Only after his explicit instruction may exactly that proposal be applied with
 combine multiple hashes in one request.
 
 Missing values are never reconstructed from memory, filename, mail text or
-Ollama. Filename evidence remains supporting evidence only under the extractor's
-document rule; mail content and model prose cannot create invoice metadata.
+Ollama conjecture. The model may propose only document-backed values through the validated second-pass
+extractor. Filename evidence remains supporting evidence only under the extractor's
+document rule; unsupported model prose cannot create invoice metadata.
 
 Apply reads and scans the original again and checks PDF hash, complete record
 fingerprint, status, extractor version and proposal against the preview.

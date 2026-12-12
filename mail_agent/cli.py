@@ -1020,7 +1020,7 @@ def _handle_invoice_reprocess(args: argparse.Namespace, config: Config) -> int:
     invoice_tool = tools.mail.invoices
     initial = _require_invoice_archive(invoice_tool)
     reader = ReadOnlyInvoicePdfReader()
-    extractor = InvoiceExtractor(config.invoices)
+    extractor = InvoiceExtractor(config.invoices, ollama_config=config.ollama)
     with tempfile.TemporaryDirectory(prefix="openclaw-invoice-preview-") as temporary:
         temp_root = Path(temporary)
         antivirus_settings = replace(
@@ -1083,7 +1083,7 @@ def _handle_invoice_reprocess_apply(args: argparse.Namespace, config: Config) ->
     invoice_tool = tools.mail.invoices
     initial = _require_invoice_archive(invoice_tool)
     reader = ReadOnlyInvoicePdfReader()
-    extractor = InvoiceExtractor(config.invoices)
+    extractor = InvoiceExtractor(config.invoices, ollama_config=config.ollama)
     with tempfile.TemporaryDirectory(prefix="openclaw-invoice-apply-") as temporary:
         temp_root = Path(temporary)
         antivirus_settings = replace(
@@ -1196,7 +1196,7 @@ def _handle_invoices(args: argparse.Namespace, config: Config) -> int:
         if args.invoices_command in {"status", "list", "review"}:
             storage.validate_invoice_read_schema()
         register = InvoiceRegister(storage, config.invoices)
-        extractor = InvoiceExtractor(config.invoices)
+        extractor = InvoiceExtractor(config.invoices, ollama_config=config.ollama)
         command = args.invoices_command
         if command == "status":
             tools = load_tool_settings()

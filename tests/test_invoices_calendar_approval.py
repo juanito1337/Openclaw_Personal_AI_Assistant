@@ -209,7 +209,7 @@ class InvoiceCalendarApprovalTests(unittest.TestCase):
         self.assertIn(b"Rechnungsdatum", bridge.registers[0][2])
 
 
-    def test_safe_date_archives_normally_and_marks_only_csv_metadata_for_review(self) -> None:
+    def test_safe_date_with_missing_required_fields_archives_in_review(self) -> None:
         self.config.invoices.enabled = True
         bridge = FakeAssistantBridge()
         settings = InvoiceToolSettings(enabled=True, folder="Assistent/Rechnungen")
@@ -228,10 +228,47 @@ class InvoiceCalendarApprovalTests(unittest.TestCase):
         )
         result = manager.process(message, classification)
         self.assertEqual(result.status, "invoice-archived-metadata-review")
-        self.assertRegex(bridge.uploads[0][0], r"^Assistent/Rechnungen/2026/05/")
-        self.assertNotIn("/Pruefen/", bridge.uploads[0][0])
+        self.assertRegex(bridge.uploads[0][0], r"^Assistent/Rechnungen/Pruefen/2026/07/")
+        self.assertIn("/Pruefen/", bridge.uploads[0][0])
         self.assertEqual(bridge.registers[0][1], "Assistent/Rechnungen/2026/Rechnungen_2026.csv")
         self.assertIn("Prüfen".encode(), bridge.registers[0][2])
+
+    def test_retry_after_upload_readback_failure_reuses_chosen_destination(self) -> None:
+        bridge = FakeAssistantBridge()
+        settings = InvoiceToolSettings(enabled=True, folder="Assistent/Rechnungen")
+        manager = InvoiceManager(self.config, self.storage, bridge, settings)
+        resolved = InvoiceMetadata(
+            invoice_date=FieldValue("2026-05-09", .96, "Rechnungsdatum"),
+            invoice_number=FieldValue("SYNTH-42", .95, "Rechnungsnummer"),
+            supplier=FieldValue("Lieferant GmbH", .95, "Firmenkopf"),
+            gross_amount=FieldValue("119.00", .95, "Gesamtbetrag"),
+            status="confirmed", confidence=.95, method="text+ollama-grounded",
+        )
+        message = self.mail_with_pdfs("Ihre Rechnung", ["Rechnung.pdf"])
+        classification = Classification(
+            "routine", .98, 3, False, "Routine",
+            invoice=InvoiceSignal(True, .99, "Rechnung", ["Rechnung.pdf"]),
+        )
+        with (
+            patch.object(manager.extractor, "extract", return_value=resolved),
+            patch.object(manager, "_verify_mail_archive", return_value=OperationResult(
+                False, "invoice-archive-verification-failed", "synthetic readback failure"
+            )),
+        ):
+            self.assertFalse(manager.process(message, classification).ok)
+        first_path = bridge.uploads[0][0]
+        # A retry cannot reclassify the already uploaded original into Pruefen.
+        with (
+            patch.object(manager.extractor, "extract",
+                         side_effect=AssertionError("must reuse persisted decision")),
+            patch.object(manager, "_verify_mail_archive", return_value=None),
+        ):
+            result = manager.process(message, classification)
+        self.assertTrue(result.ok)
+        self.assertEqual(result.path, first_path)
+        row = self.storage.get_invoice(extract_pdf_attachments(message)[0].sha256)
+        self.assertEqual(row["nextcloud_path"], first_path)
+        self.assertEqual(row["invoice_number"], "SYNTH-42")
 
     def test_multiple_ambiguous_pdfs_are_sent_to_review(self) -> None:
         self.config.invoices.enabled = True

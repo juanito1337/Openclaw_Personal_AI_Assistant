@@ -192,6 +192,14 @@ def extraction_evidence(metadata: InvoiceMetadata) -> dict[str, object]:
         "review_reasons": sorted(set(metadata.review_reasons)),
         "date_roles": _date_roles(metadata),
         "field_provenance": _field_provenance(metadata),
+        "model": {
+            "attempted": metadata.technical.model_attempted,
+            "status": metadata.technical.model_status,
+            "model": metadata.technical.model_name,
+            "prompt_version": metadata.technical.model_prompt_version,
+            "input_truncated": metadata.technical.model_input_truncated,
+            "duration_ms": metadata.technical.model_duration_ms,
+        },
         "raw_text_included": False,
     }
 

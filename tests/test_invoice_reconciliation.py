@@ -234,12 +234,15 @@ def test_paused_archive_pdf_inspection_is_scanned_hash_bound_and_read_only(monke
     import mail_agent.config
     import mail_agent.invoice_reconciliation as reconciliation
     import personal_assistant.invoice_archive
-    from mail_agent.config import InvoiceConfig
+    from mail_agent.config import InvoiceConfig, OllamaConfig
     from mail_agent.invoice_extract import FieldValue, InvoiceMetadata
 
     data = b'%PDF-1.7 synthetic invoice'
     calls = []
-    monkeypatch.setattr(mail_agent.config, 'load_config', lambda: SimpleNamespace(invoices=InvoiceConfig()))
+    monkeypatch.setattr(
+        mail_agent.config, 'load_config',
+        lambda: SimpleNamespace(invoices=InvoiceConfig(), ollama=OllamaConfig()),
+    )
     def require(snapshot, **kwargs):
         calls.append(('require', kwargs))
         return {'folder': 'Belege', 'resource_id': 'files'}

@@ -10,7 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from mail_agent.cli import _handle_invoices, build_parser
-from mail_agent.config import FolderConfig, InvoiceConfig
+from mail_agent.config import FolderConfig, InvoiceConfig, OllamaConfig
 from mail_agent.storage import Storage
 from personal_assistant.agent_tool_orchestration import guard_claims, route_intent
 from personal_assistant.nextcloud_connection import apply_tool_connection
@@ -72,7 +72,8 @@ def run_read(command, database, settings, capsys, *, ocr_ok=True, limit=None):
         "invoices", command, *(["--limit", str(limit)] if limit is not None else []),
     ])
     config = SimpleNamespace(
-        runtime=SimpleNamespace(database=database), invoices=InvoiceConfig(), folders=FolderConfig()
+        runtime=SimpleNamespace(database=database), invoices=InvoiceConfig(),
+        ollama=OllamaConfig(), folders=FolderConfig()
     )
     with (
         patch("mail_agent.cli.load_tool_settings", return_value=settings),

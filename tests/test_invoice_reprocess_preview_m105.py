@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from mail_agent.cli import _handle_invoices, build_parser
-from mail_agent.config import InvoiceConfig
+from mail_agent.config import InvoiceConfig, OllamaConfig
 from mail_agent.invoice_extract import (
     ExtractionTechnicalMetadata,
     FieldCandidate,
@@ -295,7 +295,7 @@ class InvoiceReprocessPreviewM105Tests(unittest.TestCase):
         )
         config = SimpleNamespace(
             runtime=SimpleNamespace(database=self.database),
-            invoices=InvoiceConfig(),
+            invoices=InvoiceConfig(), ollama=OllamaConfig(),
         )
         args = SimpleNamespace(
             invoices_command="reprocess",

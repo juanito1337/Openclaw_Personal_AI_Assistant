@@ -239,7 +239,8 @@ def inspect_archive_pdf(assistant, path, *, expected_sha256=None):
         raise ValueError("archive-pdf-required")
     if expected_sha256 is not None and not re.fullmatch(r"[a-f0-9]{64}", expected_sha256):
         raise ValueError("archive-pdf-sha256-invalid")
-    config = load_config().invoices
+    mail_config = load_config()
+    config = mail_config.invoices
     files = assistant.nextcloud_files
     files.invoice_archive_context = "read"
     listing = assistant.list_nextcloud_files(
@@ -263,7 +264,7 @@ def inspect_archive_pdf(assistant, path, *, expected_sha256=None):
     )
     if not scan.clean:
         raise PermissionError("antivirus-gate-blocked")
-    metadata = InvoiceExtractor(config).extract(
+    metadata = InvoiceExtractor(config, ollama_config=mail_config.ollama).extract(
         data, message_from_record({}), filename=path.rpartition("/")[2],
         scanner_identity=scan.scanner_identity,
     )

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from email.utils import parsedate_to_datetime
 from pathlib import PurePosixPath
+from typing import TypedDict
 
 from personal_assistant.antivirus import HostAntivirus
 from personal_assistant.tool_settings import InvoiceToolSettings
@@ -13,11 +14,38 @@ from personal_assistant.tool_settings import InvoiceToolSettings
 from .assistant_bridge import PersonalAssistantActionBridge
 from .attachments import ExtractedAttachment, extract_pdf_attachments
 from .config import Config
-from .invoice_extract import InvoiceExtractor, InvoiceMetadata, amount_to_cents
+from .invoice_extract import (
+    ExtractionTechnicalMetadata,
+    FieldCandidate,
+    FieldFusionDecision,
+    FieldValue,
+    InvoiceExtractor,
+    InvoiceMetadata,
+    amount_to_cents,
+)
 from .invoice_register import InvoiceRegister
 from .models import Classification, OperationResult, ParsedMessage
 from .storage import Storage
 from .utils import safe_filename
+
+
+class InvoiceMetadataRecord(TypedDict):
+    invoice_date: str
+    received_date: str
+    invoice_number: str
+    supplier: str
+    category: str
+    gross_amount_cents: int | None
+    net_amount_cents: int | None
+    tax_amount_cents: int | None
+    currency: str
+    due_date: str
+    extraction_status: str
+    extraction_confidence: float
+    extraction_method: str
+    extraction_json: str
+    register_year: int
+
 
 _FILENAME_POSITIVE = (
     "rechnung", "invoice", "faktura", "facture", "tax-invoice", "tax_invoice",
@@ -65,7 +93,7 @@ class InvoiceManager:
         self.antivirus = antivirus
         self.dry_run = dry_run
         self.log = logging.getLogger(__name__)
-        self.extractor = InvoiceExtractor(config.invoices)
+        self.extractor = InvoiceExtractor(config.invoices, ollama_config=config.ollama)
         self.register = InvoiceRegister(storage, config.invoices)
 
     @staticmethod
@@ -291,17 +319,41 @@ class InvoiceManager:
                     metadata_review_required.append(remote_path)
                 continue
 
-            self.observation.stage("extraction", "running")
-            metadata = self.extractor.extract(
-                attachment.data,
-                message,
-                filename=attachment.filename,
-                scanner_identity=str(getattr(scan, "scanner_identity", "") or ""),
-            )
-            self.observation.stage("extraction", "success")
+            if existing and str(existing["nextcloud_path"] or ""):
+                # A remote create may have succeeded before its read-back failed.
+                # Reuse the hash-bound decision instead of asking the model again.
+                try:
+                    metadata = self._saved_metadata(str(existing["extraction_json"] or ""))
+                except (ValueError, TypeError, KeyError):
+                    return OperationResult(False, "invoice-saved-decision-invalid",
+                                           "Gespeicherte Ablageentscheidung muss geprueft werden")
+                remote_path = str(existing["nextcloud_path"])
+            else:
+                self.observation.stage("extraction", "running")
+                metadata = self.extractor.extract(
+                    attachment.data,
+                    message,
+                    filename=attachment.filename,
+                    scanner_identity=str(getattr(scan, "scanner_identity", "") or ""),
+                )
+                self.observation.stage("extraction", "success")
+                remote_folder = self._target_folder(message, metadata)
+                remote_path = f"{remote_folder}/{self._target_filename(message, attachment, metadata)}"
             self.observation.stage("validation", "success" if metadata.status == "confirmed" else "review")
-            remote_folder = self._target_folder(message, metadata)
-            remote_path = f"{remote_folder}/{self._target_filename(message, attachment, metadata)}"
+            if not self.dry_run:
+                record = self._metadata_record(message, metadata)
+                saved = metadata.to_dict()
+                saved["field_candidates"] = []
+                saved["issues"] = [value[:300] for value in metadata.issues[:20]]
+                record["extraction_json"] = json.dumps(saved, ensure_ascii=False, sort_keys=True)
+                if len(str(record["extraction_json"])) > 20000:
+                    return OperationResult(False, "invoice-saved-decision-too-large",
+                                           "Ablageentscheidung ueberschreitet das Speicherbudget")
+                self.storage.record_invoice(
+                    stable_key=message.stable_key, attachment_hash=attachment.sha256,
+                    original_filename=attachment.filename, nextcloud_path=remote_path,
+                    size_bytes=attachment.size, status="pending", **record,
+                )
             self.observation.stage("pdf", "running")
             result = self.bridge.archive_invoice(
                 message=message,
@@ -322,7 +374,7 @@ class InvoiceManager:
                         size_bytes=attachment.size,
                         status="error",
                         error=result.detail,
-                        **self._metadata_record(message, metadata),
+                        **record,
                     )
                 return result
             if self.dry_run and result.status == "would-archive-invoice":
@@ -474,7 +526,7 @@ class InvoiceManager:
                 pass
         return self._message_date(message).year
 
-    def _metadata_record(self, message: ParsedMessage, metadata: InvoiceMetadata) -> dict[str, object]:
+    def _metadata_record(self, message: ParsedMessage, metadata: InvoiceMetadata) -> InvoiceMetadataRecord:
         received = self._message_date(message).date().isoformat()
         return {
             "invoice_date": metadata.invoice_date.value,
@@ -494,10 +546,26 @@ class InvoiceManager:
             "register_year": self._register_year(message, metadata),
         }
 
+    @staticmethod
+    def _saved_metadata(encoded: str) -> InvoiceMetadata:
+        payload = json.loads(encoded)
+        if not isinstance(payload, dict) or payload.get("status") not in {"confirmed", "review"}:
+            raise ValueError("invalid-saved-invoice-decision")
+        for name in ("invoice_date", "invoice_number", "supplier", "category", "gross_amount",
+                     "net_amount", "tax_amount", "currency", "due_date"):
+            payload[name] = FieldValue(**payload[name])
+        payload["field_candidates"] = [
+            FieldCandidate(**value) for value in payload.get("field_candidates", [])
+        ]
+        technical = payload.get("technical", {})
+        technical["fusion"] = [FieldFusionDecision(**value) for value in technical.get("fusion", [])]
+        payload["technical"] = ExtractionTechnicalMetadata(**technical)
+        return InvoiceMetadata(**payload)
+
     def _target_folder(self, message: ParsedMessage, metadata: InvoiceMetadata | None = None) -> str:
         base = str(PurePosixPath("/" + self.settings.folder.lstrip("/"))).lstrip("/")
         received = self._message_date(message)
-        if metadata is not None and not metadata.date_confirmed:
+        if metadata is not None and (not metadata.date_confirmed or metadata.status != "confirmed"):
             review = safe_filename(self.config.invoices.review_subfolder, "Pruefen")
             return f"{base}/{review}/{received:%Y}/{received:%m}"
         if not self.settings.organize_by_year_month:
@@ -514,7 +582,7 @@ class InvoiceManager:
         self, message: ParsedMessage, attachment: ExtractedAttachment, metadata: InvoiceMetadata | None = None
     ) -> str:
         received = self._message_date(message)
-        if metadata is not None and metadata.date_confirmed:
+        if metadata is not None and metadata.date_confirmed and metadata.status == "confirmed":
             date_prefix = metadata.invoice_date.value
             sender_value = metadata.supplier.value or message.sender_domain or message.sender_name or "unbekannt"
             number = safe_filename(metadata.invoice_number.value, "rechnung")[:60]

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import http.client
 import json
 import os
 import re
@@ -15,7 +16,8 @@ from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 
-from .config import InvoiceConfig
+from .config import InvoiceConfig, OllamaConfig
+from .invoice_model_review import FIELDS, MAX_SOURCE_CHARS, PROMPT_VERSION, OllamaInvoiceReviewer
 from .models import ParsedMessage
 
 INVOICE_EXTRACTOR_VERSION = "m10.4"
@@ -347,6 +349,12 @@ class ExtractionTechnicalMetadata:
     schema_version: int = 1
     extractor_version: str = INVOICE_EXTRACTOR_VERSION
     ruleset_version: str = INVOICE_RULESET_VERSION
+    model_attempted: bool = False
+    model_status: str = "not-needed"
+    model_name: str = ""
+    model_prompt_version: str = ""
+    model_input_truncated: bool = False
+    model_duration_ms: float = 0.0
     native_engine: str = ""
     ocr_engine: str = ""
     ocr_languages: list[str] = field(default_factory=list)
@@ -1717,8 +1725,9 @@ def _choose(
 
 
 class InvoiceExtractor:
-    def __init__(self, config: InvoiceConfig) -> None:
+    def __init__(self, config: InvoiceConfig, *, ollama_config: OllamaConfig | None = None) -> None:
         self.config = config
+        self.ollama_config = ollama_config
 
     def doctor(self) -> dict[str, object]:
         pdftotext = shutil.which("pdftotext") or ""
@@ -1803,6 +1812,7 @@ class InvoiceExtractor:
             technical.ocr_trigger_fields = trigger_fields
             need_ocr = self.config.ocr_enabled and bool(trigger_fields)
             ocr: InvoiceMetadata | None = None
+            ocr_text = ""
             if need_ocr:
                 technical.ocr_attempted = True
                 raw_ocr = extract_ocr_text(pdf_path, config=self.config)
@@ -1837,4 +1847,182 @@ class InvoiceExtractor:
             selected = _choose(native, ocr, requested_fields=trigger_fields)
             if not selected.date_confirmed or selected.confidence < self.config.metadata_min_confidence:
                 selected.status = "review"
+            if selected.status != "confirmed" and self.ollama_config is not None:
+                selected = review_invoice(selected, native_text=native_text, ocr_text=ocr_text,
+                                          config=self.ollama_config)
+                if selected.confidence < self.config.metadata_min_confidence:
+                    selected.status = "review"
+                    selected.technical.model_status = "review"
             return selected
+
+def _grounded_value(name: str, item: dict, sources: dict[str, str]) -> str:
+    if not isinstance(item, dict) or set(item) != {"raw_value", "quote", "source"}:
+        raise ValueError("field-shape")
+    raw, quote, source = (item[key] for key in ("raw_value", "quote", "source"))
+    if not all(isinstance(value, str) for value in (raw, quote, source)):
+        raise ValueError("field-type")
+    if source not in sources or len(raw) > 160 or len(quote) > 320:
+        raise ValueError("field-limit")
+    if not raw and not quote:
+        return ""
+    if not raw.strip() or not quote.strip() or quote not in sources[source]:
+        raise ValueError("quote-not-in-source")
+    if not re.search(r"(?<!\w)" + re.escape(raw) + r"(?!\w)", quote):
+        raise ValueError("value-not-in-quote")
+    # Recover the label from the source; a model may quote only the value.
+    document = sources[source]
+    if document.count(quote) != 1:
+        raise ValueError("ambiguous-source-quote")
+    start = document.index(quote)
+    line_start = document.rfind("\n", 0, start) + 1
+    line_end = document.find("\n", start + len(quote))
+    context = document[line_start : line_end if line_end >= 0 else len(document)]
+    previous = document[:line_start].rstrip("\n").rsplit("\n", 1)[-1]
+    if context.strip() == raw and previous and not re.search(r"\d", previous):
+        context = previous + "\n" + context
+    quote = context
+    if name == "invoice_date":
+        parsed_date = _parse_date(raw)
+        role, _ = _date_role(quote)
+        if parsed_date is None or role in {"service-date", "delivery-date", "order-date", "due-date"}:
+            raise ValueError("invalid-invoice-date")
+        return parsed_date.isoformat()
+    if name == "invoice_number":
+        value = _normalize_invoice_number(raw)
+        if _number_exclusion(value, raw_value=raw) or any(
+            p.search(quote) for _, p in _NON_INVOICE_NUMBER_LABELS
+        ):
+            raise ValueError("invalid-invoice-number")
+        return value
+    if name in {"gross_amount", "net_amount", "tax_amount"}:
+        role = _amount_role(quote)
+        if not role and re.search(r"\bnetto\b", quote, re.IGNORECASE):
+            role = "net-total"
+        if role and _ROLE_FIELD.get(role) != name:
+            raise ValueError("conflicting-money-role")
+        cents = amount_to_cents(raw)
+        tokens = [m for m in _AMOUNT_TOKEN.finditer(quote) if not quote[m.end() :].lstrip().startswith("%")]
+        if (
+            cents is None
+            or _TAX_IDENTIFIER_LABEL.search(quote)
+            or not any(amount_to_cents(m.group("amount")) == cents for m in tokens)
+        ):
+            raise ValueError("invalid-money")
+        return _format_amount(cents)
+    if name == "currency":
+        value = _currency_code(raw)
+        if not value:
+            raise ValueError("invalid-currency")
+        return value
+    if re.search(
+        r"(?i)\b(?:rechnungsempf(?:ä|ae)nger|empf(?:ä|ae)nger|bill\s+to|ship\s+to|customer)\b", quote
+    ):
+        raise ValueError("recipient-is-not-supplier")
+    return raw.strip()
+
+
+def review_invoice(
+    metadata: InvoiceMetadata, *, native_text: str, ocr_text: str, config: OllamaConfig
+) -> InvoiceMetadata:
+    original = copy.deepcopy(metadata)
+    original.technical.model_attempted = True
+    original.technical.model_prompt_version = PROMPT_VERSION
+    original.technical.model_name = config.model
+    started = time.monotonic()
+    sources = {"native": native_text[:MAX_SOURCE_CHARS], "ocr": ocr_text[:MAX_SOURCE_CHARS]}
+    original.technical.model_input_truncated = any(
+        len(text) > MAX_SOURCE_CHARS for text in (native_text, ocr_text)
+    )
+    try:
+        if not any(text.strip() for text in sources.values()):
+            raise ValueError("empty-document")
+        response = OllamaInvoiceReviewer(config).review(
+            {
+                "sources": sources,
+                "existing_fields": {name: getattr(metadata, name).value for name in FIELDS},
+                "review_reasons": metadata.review_reasons,
+            }
+        )
+        if set(response) != {"status", "fields"} or response["status"] not in {"resolved", "uncertain"}:
+            raise ValueError("response-shape")
+        if response["status"] == "uncertain":
+            original.technical.model_status = "uncertain"
+            return original
+        fields = response["fields"]
+        if not isinstance(fields, dict) or set(fields) != set(FIELDS):
+            raise ValueError("fields-shape")
+        values = {name: _grounded_value(name, fields[name], sources) for name in FIELDS}
+        if any(
+            candidate.excluded_reason.startswith("conflicting-") for candidate in metadata.field_candidates
+        ):
+            raise ValueError("unresolved-document-candidate-conflict")
+        if any(
+            not values[name]
+            for name in ("supplier", "invoice_date", "invoice_number", "gross_amount", "currency")
+        ):
+            raise ValueError("missing-required-evidence")
+        thresholds = {
+            "invoice_date": 0.85,
+            "invoice_number": 0.75,
+            "supplier": 0.55,
+            "gross_amount": 0.80,
+            "net_amount": 0.80,
+            "tax_amount": 0.80,
+            "currency": 0.90,
+        }
+        for name, value in values.items():
+            existing = getattr(metadata, name)
+            if (
+                value
+                and existing.value
+                and existing.confidence >= thresholds[name]
+                and value != existing.value
+            ):
+                raise ValueError("conflicting-known-value")
+        result = copy.deepcopy(original)
+        for name, value in values.items():
+            if not value:
+                continue
+            item = fields[name]
+            setattr(result, name, FieldValue(value, 0.90, item["quote"]))
+            result.field_candidates.append(
+                FieldCandidate(
+                    field=name,
+                    role="model-document-field",
+                    raw_value=item["raw_value"],
+                    normalized_value=value,
+                    source="ollama-" + item["source"],
+                    evidence_type="verified-document-quote",
+                    evidence=item["quote"],
+                    confidence=0.90,
+                    currency=values["currency"] if name.endswith("amount") else "",
+                )
+            )
+        result.review_reasons = [
+            reason
+            for reason in result.review_reasons
+            if reason not in {"ocr:fallback-disabled", "ocr:fallback-failed"}
+        ]
+        if result.technical.model_input_truncated:
+            result.review_reasons.append("model:input-truncated")
+        result.method += "+ollama-grounded"
+        result = _finalize_metadata(result)
+        result.technical.model_status = result.status
+        result.technical.model_duration_ms = round((time.monotonic() - started) * 1000, 3)
+        return result
+    except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, AttributeError) as exc:
+        original.status = "review"
+        original.technical.model_status = (
+            "failed" if isinstance(exc, (OSError, http.client.HTTPException)) else "evidence-invalid"
+        )
+        reason = (
+            "model:unavailable"
+            if isinstance(exc, (OSError, http.client.HTTPException))
+            else "model:evidence-invalid"
+        )
+        if reason not in original.review_reasons:
+            original.review_reasons.append(reason)
+        return original
+    finally:
+        # Do not log prompts, document text or model response bodies.
+        original.technical.model_duration_ms = round((time.monotonic() - started) * 1000, 3)

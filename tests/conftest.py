@@ -85,3 +85,11 @@ def pytest_collection_finish(session: pytest.Session) -> None:
         invoice_pytest_count=invoice_pytest_count,
         baseline=baseline,
     )
+
+
+@pytest.fixture(autouse=True)
+def offline_invoice_model_transport(monkeypatch):
+    """Invoice unit tests never contact a configured model endpoint implicitly."""
+    def unavailable(*args, **kwargs):
+        raise OSError("synthetic-offline-invoice-model")
+    monkeypatch.setattr("mail_agent.invoice_model_review._urlopen", unavailable)

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "inventory_date": "2026-08-06",
   "source_scope": "all Python modules, shell entrypoints, skills, systemd units, migrations and Markdown documents",
-  "component_count": 687,
+  "component_count": 691,
   "classification_values": [
     "active",
     "compatibility",
@@ -101,7 +101,7 @@
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-12-11T13:56:26+01:00",
+      "last_git_change": "2026-12-12T21:00:37+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -5028,6 +5028,24 @@
       "rollback_relevance": "none"
     },
     {
+      "path": "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md",
+      "types": [
+        "document"
+      ],
+      "owner": "Documentation Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [],
+      "line_coverage_percent": null,
+      "last_git_change": null,
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
       "path": "docs/superpowers/specs/2026-11-26-mail-production-gate-timeout-design.md",
       "types": [
         "document"
@@ -5221,6 +5239,26 @@
       ],
       "line_coverage_percent": null,
       "last_git_change": "2026-12-12T16:01:22+01:00",
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-12-13-invoice-ollama-resort-design.md",
+      "types": [
+        "document"
+      ],
+      "owner": "Documentation Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
+      ],
+      "line_coverage_percent": null,
+      "last_git_change": null,
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -5759,7 +5797,7 @@
         "tests/test_invoices_calendar_approval.py"
       ],
       "documentation_evidence": [],
-      "line_coverage_percent": 73.64,
+      "line_coverage_percent": 74.55,
       "last_git_change": "2026-07-28T00:07:47+02:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -5872,7 +5910,8 @@
         "docs/architecture/m16-baseline.json",
         "docs/architecture/m16.6-risk-coverage.json",
         "docs/archive/AUDIT_INITIAL_IMPORT.md",
-        "docs/superpowers/plans/2026-11-26-mail-production-gate-timeout.md"
+        "docs/superpowers/plans/2026-11-26-mail-production-gate-timeout.md",
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
       ],
       "line_coverage_percent": 49.14,
       "last_git_change": "2026-12-11T13:28:44+01:00",
@@ -5944,6 +5983,7 @@
         "tests/test_invoice_csv_safety_m18.py",
         "tests/test_invoice_effect_contract_m101.py",
         "tests/test_invoice_mail_status.py",
+        "tests/test_invoice_model_review.py",
         "tests/test_invoice_number_date_m102.py",
         "tests/test_invoice_ocr_m104.py",
         "tests/test_invoice_ocr_register.py",
@@ -6193,6 +6233,7 @@
         "tests/test_invoice_effect_contract_m101.py",
         "tests/test_invoice_identifier_boundaries.py",
         "tests/test_invoice_mail_status.py",
+        "tests/test_invoice_model_review.py",
         "tests/test_invoice_number_date_m102.py",
         "tests/test_invoice_ocr_m104.py",
         "tests/test_invoice_ocr_register.py",
@@ -6204,10 +6245,11 @@
       "documentation_evidence": [
         "docs/INVOICE_QUALITY_BASELINE_M10.md",
         "docs/M16_ACCEPTANCE.md",
-        "docs/architecture/m16-baseline.json"
+        "docs/architecture/m16-baseline.json",
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
       ],
-      "line_coverage_percent": 84.38,
-      "last_git_change": "2026-12-09T23:23:36+01:00",
+      "line_coverage_percent": 85.25,
+      "last_git_change": "2026-12-12T21:00:37+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -6264,6 +6306,29 @@
       "rollback_relevance": "migration"
     },
     {
+      "path": "mail_agent/invoice_model_review.py",
+      "types": [
+        "python-module"
+      ],
+      "owner": "Mail Domain Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [
+        "tests/conftest.py",
+        "tests/test_invoice_model_review.py"
+      ],
+      "documentation_evidence": [
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
+      ],
+      "line_coverage_percent": 84.98,
+      "last_git_change": null,
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
       "path": "mail_agent/invoice_process_status.py",
       "types": [
         "python-module"
@@ -6297,9 +6362,10 @@
         "tests/test_invoice_reconciliation.py"
       ],
       "documentation_evidence": [
-        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md",
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
       ],
-      "line_coverage_percent": 85.19,
+      "line_coverage_percent": 85.25,
       "last_git_change": "2026-12-12T20:09:43+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -6392,14 +6458,16 @@
         "tests/test_antivirus_tool.py",
         "tests/test_invoice_mail_status.py",
         "tests/test_invoice_manual_correction.py",
+        "tests/test_invoice_model_review.py",
         "tests/test_invoice_ocr_register.py",
         "tests/test_invoices_calendar_approval.py"
       ],
       "documentation_evidence": [
         "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md",
-        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md",
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
       ],
-      "line_coverage_percent": 73.23,
+      "line_coverage_percent": 76.39,
       "last_git_change": "2026-12-11T13:28:44+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -6521,6 +6589,7 @@
         "tests/test_invoice_identifier_boundaries.py",
         "tests/test_invoice_mail_status.py",
         "tests/test_invoice_manual_correction.py",
+        "tests/test_invoice_model_review.py",
         "tests/test_invoice_number_date_m102.py",
         "tests/test_invoice_ocr_m104.py",
         "tests/test_invoice_ocr_register.py",
@@ -6553,7 +6622,7 @@
         "tests/test_subject_patterns_m95.py"
       ],
       "documentation_evidence": [],
-      "line_coverage_percent": 83.67,
+      "line_coverage_percent": 84.69,
       "last_git_change": "2026-09-21T00:23:18+02:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -6695,7 +6764,8 @@
         "tests/test_storage_migration.py"
       ],
       "documentation_evidence": [
-        "docs/MAIL_QUALITY_REVIEW_ROADMAP.md"
+        "docs/MAIL_QUALITY_REVIEW_ROADMAP.md",
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
       ],
       "line_coverage_percent": 100.0,
       "last_git_change": "2026-08-14T02:11:05+02:00",
@@ -7633,7 +7703,8 @@
         "docs/architecture/m16-baseline.json",
         "docs/architecture/m16.6-risk-coverage.json",
         "docs/archive/AUDIT_INITIAL_IMPORT.md",
-        "docs/superpowers/plans/2026-11-26-mail-production-gate-timeout.md"
+        "docs/superpowers/plans/2026-11-26-mail-production-gate-timeout.md",
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
       ],
       "line_coverage_percent": 46.86,
       "last_git_change": "2026-12-12T17:58:27+01:00",
@@ -7761,7 +7832,8 @@
       ],
       "documentation_evidence": [
         "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md",
-        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md",
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
       ],
       "line_coverage_percent": 47.76,
       "last_git_change": "2026-12-12T20:09:43+01:00",
@@ -10758,7 +10830,7 @@
         "tests/test_talk_proxy_guard.py"
       ],
       "documentation_evidence": [],
-      "line_coverage_percent": 88.7,
+      "line_coverage_percent": 89.27,
       "last_git_change": "2026-10-22T12:48:43+02:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -10894,7 +10966,8 @@
       ],
       "documentation_evidence": [
         "docs/superpowers/plans/2026-12-09-invoice-setup-recovery.md",
-        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md"
+        "docs/superpowers/plans/2026-12-12-invoice-check-progress.md",
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
       ],
       "line_coverage_percent": 100.0,
       "last_git_change": "2026-12-09T23:23:36+01:00",
@@ -13263,6 +13336,7 @@
         "AGENTS.md",
         "docs/AGENT_STABILIZATION_ROADMAP.md",
         "docs/INVOICE_QUALITY_REPROCESSING_ROADMAP.md",
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md",
         "skills/personal-assistant/SKILL.md",
         "skills/personal-assistant/references/commands.md"
       ],
@@ -14771,7 +14845,7 @@
       "test_evidence": [],
       "documentation_evidence": [],
       "line_coverage_percent": null,
-      "last_git_change": null,
+      "last_git_change": "2026-12-12T21:00:37+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -14814,6 +14888,26 @@
       "documentation_evidence": [],
       "line_coverage_percent": null,
       "last_git_change": "2026-12-11T13:28:44+01:00",
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
+      "path": "tests/test_invoice_model_review.py",
+      "types": [
+        "python-module"
+      ],
+      "owner": "Quality Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
+      ],
+      "line_coverage_percent": null,
+      "last_git_change": null,
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
