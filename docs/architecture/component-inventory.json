@@ -12396,6 +12396,7 @@
         "docs/superpowers/plans/2026-12-03-mail-diagnostic-telemetry.md",
         "docs/superpowers/plans/2026-12-09-nextcloud-read-latency.md",
         "docs/superpowers/plans/2026-12-12-invoice-check-progress.md",
+        "docs/superpowers/plans/2026-12-13-invoice-date-routing.md",
         "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
       ],
       "line_coverage_percent": null,
