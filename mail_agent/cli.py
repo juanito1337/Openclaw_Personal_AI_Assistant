@@ -1234,6 +1234,7 @@ def _handle_invoices(args: argparse.Namespace, config: Config) -> int:
 
             payload = {
                 "mail_folders": mail_folder_status(config),
+                "layouts": DateLayoutLearner(storage).overview(),
                 "process": process_status,
                 "archive_identity": storage.invoice_archive_id,
                 "legacy_unbound_records": storage.connection.execute(

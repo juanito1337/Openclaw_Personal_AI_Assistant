@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Der Nextcloud-Setup-Reiter Rechnungen zeigt gelernte Datumsvorlagen mit Status,
+  Prüfbeispielen und verständlichen Sperrgründen. Archivgebundene Übersicht mit
+  Statusfilter, Seiten und Aktualisierung; fehlende oder veraltete Daten bleiben
+  erkennbar. Die Anzeige verändert keine Vorlagen und benötigt keine neue Migration.
+
 - Invoice dates can reuse archive/issuer/layout-scoped templates learned from
   document-grounded model results. Two independent verified dates and a complete
   retained-example replay are required before activation; counterexamples block

@@ -5,7 +5,7 @@
 35e7c1a83ee8f31a3dd54503d0132a15e998b573479ddad9fe7ca676b76aac24  ./.gitignore
 1b6baf17377ad89b09ac3596ef0092ea0171e85ca6109206f135b84744561150  ./.hadolint.yaml
 b4116f4adcebc89c287a6f7613b73f83ab4a796d9a2b5d15431944c845c8b628  ./AGENTS.md
-6ab6f0b653baf8da639133850e7581cf97b445beee39a76cad9e1263307db082  ./CHANGELOG.md
+ecfe9aaa95b75860a952e60db024600352554aa50d17cc6b5ac291b162a9f35d  ./CHANGELOG.md
 f38e641eaf48ada58510f6c6c1db64ee57390be2838493350b591f87f7e3908f  ./CONTRIBUTING.md
 e0d3bb6fa80eeac2aec6f7c95a425585ca1dd3b1df438105dfa774473cf167e7  ./Dockerfile
 dd2bd2aa9bed882e4a7942981299d0e87c70ac8ddd50ca67126eca0af0055e94  ./HEARTBEAT.md
@@ -42,10 +42,10 @@ de7e1b41e09549518157aba118fb371b76d7be30f3c13a460a815ef21f14cc42  ./docker/openc
 279e473e22d2abe1e9ae589192016670f8f1433004b336914a36d1810ef79fee  ./docker/openclaw-personal-assistant-plugin/runtime.js
 60cc66c9c2c3256471962f5e2ac4feaf16f5702fea589557d1b05b7d256edb3c  ./docker/openclaw-personal-assistant-plugin/setup-launch.html
 f4176a8c092f8cec6eb432ced57ab6c5c14dfb9d81c39d3196dfb7703d305d6b  ./docker/openclaw-personal-assistant-plugin/setup-ui-auth.js
-ad1508a39a70a635ec97d049db2d7bdc33a0f8a039920d067a9d9d15e6aa54cf  ./docker/openclaw-personal-assistant-plugin/setup-ui-browser.js
+0b97f395d61b3b576a6ae86fb4465271d07593f380d5863fc63b5dca1cee7caf  ./docker/openclaw-personal-assistant-plugin/setup-ui-browser.js
 cd415bbc7003818dc0d348ef32a6949456e3ad2f5dc1c4d2594162417d0ef262  ./docker/openclaw-personal-assistant-plugin/setup-ui.css
-e1856d69be375dfac107dd0a415f6222c3054cd2732e6bb3e2c733bbf6e2380b  ./docker/openclaw-personal-assistant-plugin/setup-ui.html
-cd16a47cffd46e17b2961d5ee312844fbbdf2213b01e288e5e5a0c779c51b4b8  ./docker/openclaw-personal-assistant-plugin/setup-ui.js
+251d83ae86741b33d216dc14d896310d33300f536adad13d18aad79e0ecd6756  ./docker/openclaw-personal-assistant-plugin/setup-ui.html
+b96500f00572824d9ca0273f25b32a0e39d580751d696603f053bbe316f0ba54  ./docker/openclaw-personal-assistant-plugin/setup-ui.js
 91911765c39e2939b482680f656ee717bb728489465a5fdce01da6bf4e4abd0a  ./docker/openclaw-plugins/contract.json
 f862574edfa93a0d4c20a6e91d21f8ede3057fb872d680195ca0fff067705ee6  ./docker/openclaw-plugins/package-lock.json
 d725ed7444d98cfd0868c0d0fe741543cd9ab128b8918905ad1e1c69a62bd479  ./docker/openclaw-plugins/package.json
@@ -221,7 +221,7 @@ bd864419b42cf1774667121294d3707228cffff1590d498a814922179144c5ee  ./docs/archite
 755d0ad19c1948bb79295fe3e21ca280765ab7ca0d58e069111088c31ed3786f  ./docs/architecture/adr/README.md
 b0d6fa450fbf3ecd7ef78d04cdddf814557e586214fc10dad352f308119676d9  ./docs/architecture/clamd-operating-budget-m14.json
 d27b02d1ed286794ce453b80b4911bcbf476dfb08d005437510e5419f237203c  ./docs/architecture/compatibility-policy.json
-dcb5c5df35de7a96a1eaeaea9bf6bbfc62fd87d4d2ccf869c9e9acbb078394af  ./docs/architecture/component-inventory.json
+785bf4299afc4f274aed43374edb93592073d6ffb26c6a1d53486ce2a591aea3  ./docs/architecture/component-inventory.json
 254cc88e832c140d12bb0ca3dad5b7c8862ad8ae65cf2df27b413bdd9c9b0859  ./docs/architecture/external-components.json
 1f707ea0d3c63cf76a35d64fd62988a6f59c1c5e73fe7a09fe62fdb7901a919c  ./docs/architecture/image-baseline-m7.json
 b397cdaa70d5dbcd4bfd22ed503433570b67bb978059bd5916e8793d173807c3  ./docs/architecture/legacy-decisions.json
@@ -280,6 +280,7 @@ c4c75931519925a12fa5087eafe77eac4791f178427a7812669d13408e18c444  ./docs/superpo
 1f7495e19e869bae51a3eeea9ffc0a6ed371036fcad1989a97ecc5ba4059ce25  ./docs/superpowers/plans/2026-12-12-invoice-check-progress.md
 22c8c4d924f17664e588de2e1b0f37d229fd965240c1ee823fe4d8716cadd32f  ./docs/superpowers/plans/2026-12-13-invoice-date-routing.md
 c1426e44ed874931bed6c57ef0f013b0d313e478e80bb49501615c2d128ef7f8  ./docs/superpowers/plans/2026-12-13-invoice-layout-learning.md
+fc0a2e4f007986cdeab345602135178fbeacf7801c972c098328cb051b9bab9e  ./docs/superpowers/plans/2026-12-13-invoice-layout-overview.md
 f0d5159137d1c88fb15f3b0b7a2f165a73f98cba0df3b8b011c03fc5a0bd7714  ./docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md
 63d31a26c1fd9385888dcafced6c5e66db33ce854f2a723d961b08630bce5b3c  ./docs/superpowers/specs/2026-11-26-mail-production-gate-timeout-design.md
 f341a8e00832ae8b783964d376420e8c7e7f518a8066316e0b08f9aafa3b1047  ./docs/superpowers/specs/2026-11-27-clamav-vendor-currentness-design.md
@@ -314,7 +315,7 @@ f11bf54801e88f00a704f97ff0e410a2506cebb3f18f8bdba2515ea0b7f108ef  ./legacy/syste
 579a34f8ed9f6052fa63814f2270e6453214a25e4fa6ce029c3b15bc747c3269  ./mail_agent/attachments.py
 3614b48fdc98af0a746238fecf27158cf487e8fe0b77b1c2d00b60756bde8d00  ./mail_agent/calendar.py
 82e4cfc4d191d360625f69ee2ca6bfb2079e423aa4a61cc04e6ef7ba025b9449  ./mail_agent/classifier.py
-ea454621ec30ba3bad2ec5acaf4a911324656df97cbf0738514b83dd0d1fb43d  ./mail_agent/cli.py
+6156c3d0caef359bef33a55022cf6a6337e86780b766c5b52cb8f13126b7e33e  ./mail_agent/cli.py
 a44f424ea58c41ab6db981c4365756fee1221fc7cb013e3e487f753f03a93958  ./mail_agent/command.py
 8b80e4a8ed573b609f2fd77aff9033b35373d7b00ae12c9f7d17771052620f82  ./mail_agent/config.example.toml
 7934d4b0b8e6a245215cd983c1c8e3d4e3b7ec59824102eab8db5041bf9cd497  ./mail_agent/config.py
@@ -331,7 +332,7 @@ fa65ef113d83b9b07baaa591da51476a967d0f5dfab4abfee44615ab464025ec  ./mail_agent/i
 54586fbbe739a1f525179e54256ad1dd68aef70f0a3f6ad7c84fc70391e8e9a6  ./mail_agent/invoice_backlog_audit.py
 54d9852805bcc136e2665c70e67ff6c6bea3e6b1dc9271554b616629663e05fa  ./mail_agent/invoice_correction.py
 1ef95f684f283767b3a0a84ac0334bbb041c2589e36d94fc3a255de01dc31d2c  ./mail_agent/invoice_extract.py
-1c22f33ea7982a5744abd8a7b993dfc3ec99c590b067056fc663e1fd8239e834  ./mail_agent/invoice_layouts.py
+7cf95f2be88cebb9d5f7401ac9f66e846f8abf40fac7cdc21ceb37b6ef080437  ./mail_agent/invoice_layouts.py
 81f65c290d87177665cb68da919742ebd87cb2e5f3b8a3ab189598679448dd7c  ./mail_agent/invoice_mail_status.py
 97aba24ac0fdc6d09802292ef8041429c265b01f8a0c6085807ed086743dca51  ./mail_agent/invoice_migration.py
 b90f672b834287c620e987c914f59d3d232e829747c202674a59187ce6065d21  ./mail_agent/invoice_model_review.py
@@ -594,7 +595,7 @@ d9a4c6cdfa0224c30128b3c1fae0047f98be1edb0a01470842b1f94ee1e28e1f  ./skills/perso
 fdca21e8630a2b4e9876563e9f637c2897c222a69c3d21e4b8e9f85fb49e8567  ./skills/personal-assistant/references/groupware.md
 724a7050814fe6231b17e9061e54e7c350c031215eb98e6aa4013d8e70779ccf  ./skills/personal-assistant/references/mail.md
 d10ad3a504cee5dbfafca4dcac3c9bf483d2e582ec7f37520cca76fa9dd87d79  ./skills/personal-assistant/references/portfolio.md
-15d406c72044f72fa576e5ebf2d9aabf9209c324cab76d4d7d76477a583b461c  ./skills/personal-assistant/references/records.md
+9f0512dabc600d81b48a958d9787a8cc2691ac4c48aa79b91305d3c13c5d822d  ./skills/personal-assistant/references/records.md
 c6f0742ecc321d61ffdf1b9599ab292ceeb08e6f08e99edf796b5e23dd721855  ./skills/personal-assistant/references/runtime-security.md
 c855b722273281015b1fae57fc6b46ed33e924ea491e87f874909fc953de1c8f  ./skills/personal-assistant/references/tool-contract.md
 32ca8ecefe63fb7a1ca4528dabdf51cfc26913bee06dcd657063155c7aff0f2e  ./tests/conftest.py
@@ -640,8 +641,8 @@ e762dfaa556230e9f436b8c3433ddc550bc9b073400c66eb5b81d014fd350191  ./tests/integr
 0b840556cb005672678b54c67ddd0879f7cbddb6b8727f1ce06c9a9f4dcb163f  ./tests/integration/m8/writer_probe.py
 4479be534537f0ccab94f23ea93bb98685a0bcd1ac6a13d98490b7e889cb612b  ./tests/invoice_check_progress.test.mjs
 47577946a92d066d3634680b715bd6b6f6c3399f16673fdbbd7c3ec6cabe0e5a  ./tests/mypy-baseline.json
-1dc19950ee2de0b039864ee16df9986273f34c32caee9482e7753161cc63c4ed  ./tests/nextcloud_setup_ui.test.mjs
-8fa9c164544872bb5ae6590acc0c067dc9cb4090b7400d0f0be02a5072c6ddb0  ./tests/nextcloud_setup_ui_browser.test.mjs
+2033d8756c0e03cd2f7e95992c8ef0e341c6a5ab26c0624025483536512f6d7a  ./tests/nextcloud_setup_ui.test.mjs
+003d3ae3dae138fa73dd44632721bcf475497912c7c05099ec4645c565f94d43  ./tests/nextcloud_setup_ui_browser.test.mjs
 d701886a906684c6d1d73f3b79dec0ccd7aba3bd4ea03104f7900d6370aada1a  ./tests/ruff-baseline.json
 806a719d1c35c297cd5cdc15ae85a22ef13d24c85f6824ad09b98e263b5f6608  ./tests/test-baseline.json
 2d54571dbc74ad41bae36f9d2fa696ed84e215c9a42289dc9ec2ca0ac55c8df6  ./tests/test_action_completion_m15.py
@@ -702,7 +703,7 @@ a527c1ae617999fe33e77f4d949c1d6175abc5b55a4883ea12ee96748a05c961  ./tests/test_i
 239d60235451ebc71279b4f3c155aef5b44f9edcbb624c1a1ee3fc7eb22f2927  ./tests/test_invoice_date_routing.py
 76a23abb5ea41313e639bfd624e98ed14941607ca43077daeeaa3f7c730837a5  ./tests/test_invoice_effect_contract_m101.py
 4fc06368c5b420eb5ae4108df179621cdf5348c29653275ce8edcadd07200095  ./tests/test_invoice_identifier_boundaries.py
-3ecda663a099d854f4fdad36a67e4b48ae05c5911d6446acbec4748f4e94d145  ./tests/test_invoice_layout_learning.py
+90de4bb43e5245d174507c92f643a38509d15bc1cfe4499a5a4c76d1d393cf06  ./tests/test_invoice_layout_learning.py
 bc31bdd455b46e017239ed36f1759a3163ab848ade190d2669840155ee6d26c7  ./tests/test_invoice_mail_status.py
 b00deead0ce52f663f1e915037fae916681c81f7e00d596ef1640be4bb7ead35  ./tests/test_invoice_manual_correction.py
 d849077d9c241cd8a0e38354744e0b299198e09e7edb2a2a462456033e8c5ef0  ./tests/test_invoice_model_review.py

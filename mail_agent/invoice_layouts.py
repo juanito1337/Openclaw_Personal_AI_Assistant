@@ -107,6 +107,65 @@ class DateLayoutLearner:
         self.archive = storage.invoice_archive_id
         self.writable = writable
 
+    def overview(self) -> dict:
+        """Current local evidence only; never migrate, train or read PDF content."""
+        from .utils import now_utc_iso
+
+        limit = MAX_SCOPES * MAX_RULES
+        rows = self.connection.execute(
+            "SELECT r.rule_id,r.status,r.reason,r.validation_count,COUNT(*) OVER() AS total,"
+            "SUM(r.status='active') OVER() AS active_count,SUM(r.status='pending') OVER() AS pending_count,"
+            "SUM(r.status='blocked') OVER() AS blocked_count,"
+            "COUNT(DISTINCT s.document_hash) AS sample_count,"
+            "COUNT(DISTINCT s.expected_date) AS distinct_date_count,"
+            "COUNT(DISTINCT NULLIF(TRIM(i.supplier),'')) AS supplier_count,"
+            "MIN(NULLIF(TRIM(i.supplier),'')) AS supplier "
+            "FROM invoice_layout_rules r "
+            "LEFT JOIN invoice_layout_samples s ON s.archive_id=r.archive_id AND s.scope=r.scope "
+            "LEFT JOIN invoices i ON i.archive_id=s.archive_id AND i.attachment_hash=s.document_hash "
+            "WHERE r.archive_id=? GROUP BY r.rule_id "
+            "ORDER BY CASE r.status WHEN 'blocked' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,r.rule_id LIMIT ?",
+            (self.archive, limit),
+        ).fetchall()
+        # One statement gives counts and rows from the same SQLite snapshot.
+        counts = {key: rows[0][key + "_count"] if rows else 0 for key in ("active", "pending", "blocked")}
+        total = rows[0]["total"] if rows else 0
+        if sum(counts.values()) != total:
+            raise ValueError("invoice-layout-state-invalid")
+        records = []
+        for row in rows:
+            item = {
+                key: row[key]
+                for key in (
+                    "rule_id",
+                    "status",
+                    "reason",
+                    "validation_count",
+                    "sample_count",
+                    "distinct_date_count",
+                )
+            }
+            # Never guess an issuer from hashes or choose among contradictory labels.
+            item["supplier"] = (
+                " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", row["supplier"] or "").split())[:120]
+                if row["supplier_count"] == 1
+                else ""
+            )
+            records.append(item)
+        total = sum(counts.values())
+        return {
+            "state": "loaded",
+            "source": "invoice-layout-sqlite",
+            "archive_id": self.archive,
+            "version": VERSION,
+            "observed_at": now_utc_iso(),
+            "complete": total <= limit,
+            "total": total,
+            "limit": limit,
+            "counts": counts,
+            "records": records,
+        }
+
     def match(self, features: LayoutFeatures) -> dict | None:
         rules = self.connection.execute(
             "SELECT rule_id,anchor FROM invoice_layout_rules "
@@ -158,7 +217,7 @@ class DateLayoutLearner:
             ):
                 self.connection.execute(
                     "UPDATE invoice_layout_rules SET status='blocked',reason='sample-conflict' "
-                    "WHERE archive_id=? AND scope=?",
+                    "WHERE archive_id=? AND scope=? AND status!='blocked'",
                     (self.archive, features.scope),
                 )
                 return "blocked"
@@ -180,7 +239,7 @@ class DateLayoutLearner:
                             self.connection.execute(
                                 "UPDATE invoice_layout_rules SET status='blocked',"
                                 "reason='capacity-counterexample' "
-                                "WHERE archive_id=? AND rule_id=?",
+                                "WHERE archive_id=? AND rule_id=? AND status!='blocked'",
                                 (self.archive, rule["rule_id"]),
                             )
                             blocked = True
@@ -210,7 +269,8 @@ class DateLayoutLearner:
                 (self.archive, features.scope),
             ).fetchall()
             rules = self.connection.execute(
-                "SELECT rule_id,anchor,status FROM invoice_layout_rules WHERE archive_id=? AND scope=?",
+                "SELECT rule_id,anchor,status,reason FROM invoice_layout_rules "
+                "WHERE archive_id=? AND scope=?",
                 (self.archive, features.scope),
             ).fetchall()
             current = "observed"
@@ -230,6 +290,8 @@ class DateLayoutLearner:
                     "active": "replay-passed",
                     "pending": "insufficient-evidence",
                 }[status]
+                if rule["status"] == "blocked":
+                    reason = rule["reason"]
                 self.connection.execute(
                     "UPDATE invoice_layout_rules SET status=?,validation_count=?,reason=? "
                     "WHERE archive_id=? AND rule_id=?",

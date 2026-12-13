@@ -524,3 +524,20 @@ test('legacy adoption keeps its existing shorter execution budget',async()=>{
  await dispatch(api,client(),{operation:'invoices.adopt',parameters,proof:proof('invoices.adopt',parameters)});
  assert.equal(budget,35);
 });
+
+test('template list is independently available, archive-bound and strips private fields', async () => {
+  const connection = {...savedConnection(), invoice_archive:{configured:true, archive_id:'archive-one'}};
+  const layouts = {state:'loaded',source:'invoice-layout-sqlite',archive_id:'archive-one',version:'date-layout-v1',
+    observed_at:new Date().toISOString(),complete:true,total:1,limit:2000,counts:{active:0,pending:0,blocked:1},
+    records:[{rule_id:'a'.repeat(64),status:'blocked',reason:'sample-conflict',supplier:'Acme <b>GmbH</b>',
+      validation_count:2,sample_count:2,distinct_date_count:2,raw_text:'SECRET'}]};
+  const api=registration(async()=>connection,{invoiceRuntimeExecute:async()=>({returncode:1,stdout:JSON.stringify({layouts}),stdout_truncated:false})});
+  const first=(await dispatch(api))[1].invoice_runtime;
+  assert.equal(first.state,'unknown');
+  assert.equal(first.layouts.records[0].reason,'sample-conflict');
+  assert.equal(JSON.stringify(first).includes('SECRET'),false);
+  layouts.archive_id='other';
+  assert.equal((await dispatch(api))[1].invoice_runtime.layouts.state,'unknown');
+  layouts.archive_id='archive-one'; layouts.records[0].sample_count=-1;
+  assert.equal((await dispatch(api))[1].invoice_runtime.layouts.state,'unknown');
+});

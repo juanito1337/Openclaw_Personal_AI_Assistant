@@ -102,6 +102,13 @@
 <p>Lade die Prüffälle, um unklare Rechnungsdaten anhand des Originalbelegs zu prüfen.</p>
 <button id="invoice-review-load" type="button" class="secondary">Prüffälle anzeigen</button>
 <div id="invoice-review" aria-live="polite">Noch keine Prüffälle geladen.</div>
+<h3>Gelernte Erkennungsvorlagen</h3>
+<p>Diese Vorlagen erkennen das Rechnungsdatum ähnlicher Belege. Aktivierung erst nach mindestens zwei geprüften Belegen mit unterschiedlichen Daten. Widersprüche sperren die Vorlage; Beträge und Rechnungsnummern werden hier noch nicht gelernt.</p>
+<button id="invoice-layout-refresh" type="button" class="secondary">Vorlagen aktualisieren</button>
+<p id="invoice-layout-summary" role="status" aria-live="polite">Vorlagen noch nicht geladen.</p>
+<label>Status anzeigen<select id="invoice-layout-filter"><option value="all">Alle Vorlagen</option><option value="active">Aktiv</option><option value="pending">In Prüfung</option><option value="blocked">Wegen Widerspruch gesperrt</option></select></label>
+<div id="invoice-layout-list" aria-live="polite"></div>
+<div><button id="invoice-layout-prev" type="button" class="secondary">Vorherige Seite</button> <span id="invoice-layout-page"></span> <button id="invoice-layout-next" type="button" class="secondary">Nächste Seite</button></div>
 <h3>Status im Mailkonto</h3><div id="invoice-mail-folders" aria-live="polite">Mailordner-Konfiguration noch nicht geladen.</div>
 <p class="muted">Offen: wartet auf Ablage. Pruefen: Belegdaten oder Zuordnung unklar. Verarbeitet: alle erkannten Rechnungs-PDFs und Register vollständig verarbeitet; dies bedeutet nicht bezahlt. Fehler: Verarbeitung fehlgeschlagen. Bestehende Mails werden nicht rückwirkend umsortiert.</p>
 <h3>Verarbeitung</h3><div id="invoice-process" aria-live="polite">Noch keine aktuelle Prozessbeobachtung vorhanden.</div>

@@ -1518,3 +1518,48 @@ for (const [code,expected] of [['archive-check-command-failed',/interne Aufruf/]
   });
  });
 }
+
+test('invoice templates show blocked reasons, filter and page without rendering HTML', async () => {
+  const current=overviewCurrent();
+  current.invoice_archive={configured:true,archive_id:'archive-one',folder:'Belege',state:'paused'};
+  current.invoice_runtime={layouts:{state:'loaded',archive_id:'archive-one',observed_at:new Date().toISOString(),
+    complete:true,total:27,counts:{active:26,pending:0,blocked:1},records:Array.from({length:27},(_,i)=>({
+      rule_id:i.toString(16).padStart(64,'0'),status:i===0?'blocked':'active',reason:i===0?'sample-conflict':'replay-passed',
+      supplier:i===0?'<img onerror=alert(1)>':'Acme '+i,sample_count:2,distinct_date_count:2,validation_count:2}))}};
+  await withUi({current},async({$})=>{
+    assert.match($('invoice-layout-list').textContent,/Widerspruch/);
+    assert.match($('invoice-layout-list').textContent,/<img onerror=alert\(1\)>/);
+    assert.match($('invoice-layout-page').textContent,/1.*2/);
+    await $('invoice-layout-next').trigger('click');
+    assert.match($('invoice-layout-list').textContent,/Acme 26/);
+    $('invoice-layout-filter').value='blocked'; await $('invoice-layout-filter').trigger('change');
+    assert.doesNotMatch($('invoice-layout-list').textContent,/Acme 26/);
+    assert.match($('invoice-layout-list').textContent,/Derselbe Beleg/);
+  });
+});
+
+test('unavailable template evidence does not claim an empty list', async()=>{
+  const current=overviewCurrent();
+  current.invoice_archive={configured:true,archive_id:'archive-one',folder:'Belege'};
+  await withUi({current},async({$})=>{
+    assert.match($('invoice-layout-summary').textContent,/nicht verfügbar/);
+    assert.doesNotMatch($('invoice-layout-summary').textContent,/keine.*Vorlagen/i);
+  });
+});
+
+test('empty template snapshot expires and is cleared on disconnect', async()=>{
+  const current=overviewCurrent();
+  current.invoice_archive={configured:true,archive_id:'archive-one',folder:'Belege'};
+  current.invoice_runtime={layouts:{state:'loaded',archive_id:'archive-one',observed_at:new Date().toISOString(),
+    complete:true,total:0,counts:{active:0,pending:0,blocked:0},records:[]}};
+  await withUi({current},async({$,advanceTime,sockets,operations})=>{
+    assert.match($('invoice-layout-list').textContent,/Noch keine Erkennungsvorlagen/);
+    advanceTime(300002);
+    assert.match($('invoice-layout-summary').textContent,/Veralteter Stand/);
+    await $('invoice-layout-refresh').trigger('click');
+    assert.equal(operations.at(-1).operation,'status');
+    sockets[0].close();
+    assert.equal($('invoice-layout-list').textContent,'');
+    assert.equal($('invoice-layout-refresh').disabled,true);
+  });
+});

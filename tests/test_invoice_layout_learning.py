@@ -355,3 +355,98 @@ def test_full_corpus_still_blocks_new_counterexample(tmp_path, monkeypatch):
     assert learner.match(counterexample) is None
     assert storage.connection.execute("SELECT COUNT(*) FROM invoice_layout_samples").fetchone()[0] == 2
     storage.close()
+
+
+def test_template_overview_is_readonly_scoped_and_explains_states(tmp_path):
+    from mail_agent.invoice_layouts import DateCandidate, DateLayoutLearner, LayoutFeatures
+    from mail_agent.storage import Storage
+
+    storage = Storage(tmp_path / "mail.sqlite3")
+    storage.invoice_archive_id = "archive-one"
+    learner = DateLayoutLearner(storage, writable=True)
+    for number, day in [("1", "2026-01-01"), ("2", "2026-02-01")]:
+        features = LayoutFeatures("s", "native", [DateCandidate("a", day, "private PDF text")])
+        learner.observe(features, number * 64, day, origin="model", anchor="a")
+        storage.record_invoice(
+            stable_key=number,
+            attachment_hash=number * 64,
+            original_filename="private.pdf",
+            nextcloud_path="Invoices/a.pdf",
+            size_bytes=20,
+            status="uploaded",
+            supplier="Acme GmbH",
+        )
+    before = storage.connection.total_changes
+    report = learner.overview()
+    assert report["state"] == "loaded" and report["complete"] is True
+    assert report["counts"] == {"active": 1, "pending": 0, "blocked": 0}
+    assert report["records"][0]["supplier"] == "Acme GmbH"
+    assert report["records"][0]["sample_count"] == 2
+    assert report["records"][0]["distinct_date_count"] == 2
+    assert report["records"][0]["reason"] == "replay-passed"
+    assert "private" not in str(report)
+    assert storage.connection.total_changes == before
+    storage.invoice_archive_id = "other"
+    assert DateLayoutLearner(storage).overview()["records"] == []
+    storage.close()
+
+
+def test_template_overview_preserves_original_conflict_reason_and_bounds(tmp_path, monkeypatch):
+    import pytest
+
+    import mail_agent.invoice_layouts as layouts
+    from mail_agent.storage import Storage
+
+    storage = Storage(tmp_path / "mail.sqlite3")
+    learner = layouts.DateLayoutLearner(storage, writable=True)
+    features = layouts.LayoutFeatures(
+        "scope", "native", [layouts.DateCandidate("anchor", "2026-01-01", "text")]
+    )
+    learner.observe(features, "1" * 64, "2026-01-01", origin="model", anchor="anchor")
+    learner.observe(features, "1" * 64, "2026-01-02", origin="native")
+    learner.observe(features, "2" * 64, "2026-01-01", origin="native")
+    assert learner.overview()["records"][0]["reason"] == "sample-conflict"
+    monkeypatch.setattr(layouts, "MAX_SAMPLES", 2)
+    learner.observe(features, "4" * 64, "2026-01-03", origin="native")
+    assert learner.overview()["records"][0]["reason"] == "sample-conflict"
+    second = layouts.LayoutFeatures("other", "native", features.candidates)
+    learner.observe(second, "3" * 64, "2026-01-01", origin="model", anchor="anchor")
+    monkeypatch.setattr(layouts, "MAX_RULES", 1)
+    monkeypatch.setattr(layouts, "MAX_SCOPES", 1)
+    view = learner.overview()
+    assert view["counts"] == {"active": 0, "pending": 1, "blocked": 1}
+    assert view["total"] == 2 and view["complete"] is False and len(view["records"]) == 1
+    assert view["records"][0]["status"] == "blocked"
+    storage.connection.execute("DROP TABLE invoice_layout_rules")
+    with pytest.raises(Exception, match="no such table"):
+        learner.overview()
+    storage.close()
+
+
+def test_template_overview_maximum_list_fits_setup_budget(tmp_path):
+    import json
+
+    from mail_agent.invoice_layouts import DateLayoutLearner
+    from mail_agent.storage import Storage
+
+    storage = Storage(tmp_path / "mail.sqlite3")
+    rows = [
+        (
+            storage.invoice_archive_id,
+            f"scope-{i // 8}",
+            f"{i:064x}",
+            "a",
+            "pending",
+            1,
+            "insufficient-evidence",
+        )
+        for i in range(2000)
+    ]
+    storage.connection.executemany("INSERT INTO invoice_layout_rules VALUES (?,?,?,?,?,?,?)", rows)
+    storage.connection.commit()
+    view = DateLayoutLearner(storage).overview()
+    assert view["total"] == 2000 and len(view["records"]) == 2000 and view["complete"]
+    for row in view["records"]:
+        row["supplier"] = "😀" * 120
+    assert len(json.dumps(view, ensure_ascii=False, indent=2).encode()) < 2 * 1024 * 1024 - 65536
+    storage.close()

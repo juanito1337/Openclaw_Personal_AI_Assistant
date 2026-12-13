@@ -29,6 +29,17 @@ installer backup and staged migration are required before productive activation.
 Per-extraction evidence exposes layout status and rule ID. This is recognition
 provenance, not proof of upload, register completion or worker health.
 
+`invoices status` also returns a read-only, archive-scoped template overview.
+The authenticated Nextcloud setup shows active, pending and contradictory/blocked
+rules with stored example counts and explanations. Issuer display names come
+only from unambiguous linked invoice metadata; otherwise the UI uses the stable
+template identifier. The list is bounded to 2000 rules, filters by state and pages
+25 entries at a time. Unknown diagnostics never imply an empty list; partial and
+older-than-five-minute snapshots are explicitly labelled. Refreshing or viewing
+the list neither trains nor activates rules. The original blocking reason remains
+visible after later observations. No PDF text, tax identifiers or executable
+patterns are exposed through this overview.
+
 A confirmed invoice date controls YYYY/MM independently of the overall review status.
 Only an uncertain invoice date routes to Pruefen/YYYY/MM using the incoming date.
 The CSV preserves Status=Prüfen for incomplete metadata and adds Offene Felder and

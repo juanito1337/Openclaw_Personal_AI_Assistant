@@ -296,19 +296,49 @@ async function readRuntime(connection, execute) {
   }
 }
 
+const LAYOUT_STATES = ["active", "pending", "blocked"];
+const LAYOUT_REASONS = new Set(["replay-passed", "insufficient-evidence", "corpus-mismatch", "sample-conflict", "capacity-counterexample"]);
+function projectInvoiceLayouts(value, archive) {
+  const unknown = { state: "unknown", records: [], complete: false };
+  if (!archive?.configured || typeof archive.archive_id !== "string" || !archive.archive_id
+      || !plain(value) || value.state !== "loaded" || value.source !== "invoice-layout-sqlite"
+      || value.archive_id !== archive.archive_id || value.version !== "date-layout-v1"
+      || typeof value.observed_at !== "string" || !Number.isFinite(Date.parse(value.observed_at))
+      || Date.parse(value.observed_at) > Date.now() + 5000 || typeof value.complete !== "boolean"
+      || !Number.isSafeInteger(value.total) || value.total < 0 || value.limit !== 2000
+      || !plain(value.counts) || !LAYOUT_STATES.every(key => Number.isSafeInteger(value.counts[key]) && value.counts[key] >= 0)
+      || LAYOUT_STATES.reduce((sum,key) => sum + value.counts[key],0) !== value.total
+      || !Array.isArray(value.records) || value.records.length > 2000
+      || value.records.length !== Math.min(value.total,2000) || value.complete !== (value.total <= 2000)) return unknown;
+  const records = [], ids = new Set(), observed = {active:0,pending:0,blocked:0};
+  for (const row of value.records) {
+    if (!plain(row) || !checks.digest(row.rule_id) || ids.has(row.rule_id) || !LAYOUT_STATES.includes(row.status)
+        || !LAYOUT_REASONS.has(row.reason) || typeof row.supplier !== "string" || row.supplier.length > 240
+        || /[\x00-\x1f\x7f]/.test(row.supplier)
+        || !["sample_count","distinct_date_count","validation_count"].every(key => Number.isSafeInteger(row[key]) && row[key] >= 0 && row[key] <= 50)
+        || row.distinct_date_count > row.sample_count || row.validation_count > row.sample_count) return unknown;
+    ids.add(row.rule_id); observed[row.status]++;
+    records.push(Object.fromEntries(["rule_id","status","reason","supplier","sample_count","distinct_date_count","validation_count"].map(key => [key,row[key]])));
+  }
+  if (LAYOUT_STATES.some(key => observed[key] > value.counts[key] || value.complete && observed[key] !== value.counts[key])) return unknown;
+  return {state:"loaded",archive_id:value.archive_id,observed_at:value.observed_at,complete:value.complete,
+    total:value.total,counts:Object.fromEntries(LAYOUT_STATES.map(key=>[key,value.counts[key]])),records};
+}
+
 const INVOICE_STAGES = ["incoming", "antivirus", "extraction", "validation", "pdf", "register"];
 const INVOICE_STATES = new Set(["unknown", "running", "success", "review", "failed", "skipped"]);
 async function readInvoiceRuntime(connection, execute) {
-  const unknown = { state: "unknown", source: "invoice-process-observation", observed_at: null, stages: {} };
+  const unknown = { state: "unknown", source: "invoice-process-observation", observed_at: null, stages: {}, layouts: {state:"unknown",records:[],complete:false} };
   let deadline;
   try {
     const result = await Promise.race([
       execute({ executable: "/opt/openclaw-agent/scripts/assistant.sh", argv: ["invoices", "status"], stdin: null },
-        { tool_timeout_seconds: 5, max_capture_bytes: 64 * 1024, max_error_bytes: 1024 }),
+        { tool_timeout_seconds: 5, max_capture_bytes: 2 * 1024 * 1024, max_error_bytes: 1024 }),
       new Promise((_resolve, reject) => { deadline = setTimeout(() => reject(new Error()), 2000); }),
     ]);
-    if (![0, 1].includes(result.returncode) || result.stdout_truncated || typeof result.stdout !== "string" || Buffer.byteLength(result.stdout) > 64 * 1024) return unknown;
+    if (![0, 1].includes(result.returncode) || result.stdout_truncated || typeof result.stdout !== "string" || Buffer.byteLength(result.stdout) > 2 * 1024 * 1024) return unknown;
     const report = JSON.parse(result.stdout), value = report.process, archive = connection.invoice_archive;
+    unknown.layouts = projectInvoiceLayouts(report.layouts, archive);
     const mail = report.mail_folders;
     if (plain(mail) && typeof mail.enabled === "boolean" && plain(mail.folders)
         && ["open", "review", "processed", "error"].every(key => typeof mail.folders[key] === "string"

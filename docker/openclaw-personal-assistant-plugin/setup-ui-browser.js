@@ -3,6 +3,7 @@ import { createSetupGateway } from "./setup-ui-auth.js";
 // All server names, resource metadata and errors are untrusted text, never HTML.
 const $ = id => document.getElementById(id);
 const state = { authenticated: false, busy: false, current: null, flow: null, ready: null, participantRooms: "" };
+let invoiceLayoutPage = 0, invoiceLayoutExpiryTimer;
 let invoiceSelection = null, invoiceExpiryTimer, invoicePollTimer, invoicePollWake;
 let gateway, talkExpiryTimer, diagnosticsExpiryTimer, folderExpiryTimer, showDiagnostics, showFolder;
 let talkReceivedAt = 0, overviewReceivedAt = 0, fileBrowseReceivedAt = 0, overviewExpiryTimer, overviewRefreshState;
@@ -76,7 +77,7 @@ function disconnected() {
   $("auth-status").textContent = "Nicht verbunden – erneut mit OpenClaw verbinden";
   clearAccessDraft(); renderAccess();
   showDiagnostics?.(); showFolder?.();
-  renderOverview(); renderTalkRuntime(); renderInvoiceProcess();
+  renderOverview(); renderTalkRuntime(); renderInvoiceProcess(); renderInvoiceLayouts();
 }
 async function run(action, { login = false } = {}) {
   if (state.busy) return;
@@ -1014,6 +1015,8 @@ function renderInvoices() {
   renderInvoiceComparison();
   renderInvoiceReview();
   renderInvoiceProcess();
+  invoiceLayoutPage = 0;
+  renderInvoiceLayouts();
 }
 $("invoice-review-load").addEventListener("click", () => run(async () => {
   const requestedAt = performance.now();
@@ -1060,6 +1063,57 @@ function renderInvoiceReview() {
     form.append(inspect, preview, confirmation, save); section.append(form); target.append(section);
   }
 }
+
+function renderInvoiceLayouts() {
+  window.clearTimeout(invoiceLayoutExpiryTimer);
+  const list = $("invoice-layout-list"), summary = $("invoice-layout-summary"), view = state.current?.invoice_runtime?.layouts;
+  list.replaceChildren(); $("invoice-layout-page").textContent = "";
+  $("invoice-layout-prev").disabled = true; $("invoice-layout-next").disabled = true;
+  $("invoice-layout-filter").disabled = true;
+  $("invoice-layout-refresh").disabled = !state.authenticated || !state.current?.invoice_archive?.configured;
+  if (!state.authenticated || !state.current?.invoice_archive?.configured) {
+    summary.textContent = "Wähle zuerst ein Rechnungsarchiv, um dessen Vorlagen anzuzeigen."; return;
+  }
+  if (view?.state !== "loaded" || view.archive_id !== state.current.invoice_archive.archive_id) {
+    summary.textContent = "Vorlagen aktuell nicht verfügbar. Bitte aktualisieren; eine leere Liste ist nicht bestätigt."; return;
+  }
+  const age = Date.now() - Date.parse(view.observed_at), stale = !Number.isFinite(age) || age < -5000 || age > 300000;
+  summary.textContent = `${stale ? "Veralteter Stand" : "Stand"}: ${new Date(view.observed_at).toLocaleString("de-DE")}. ${view.counts.active} aktiv · ${view.counts.pending} in Prüfung · ${view.counts.blocked} wegen Widerspruch gesperrt.${view.complete ? "" : " Liste unvollständig: maximal 2000 Vorlagen werden angezeigt."}${stale ? " Bitte aktualisieren." : ""}`;
+  $("invoice-layout-filter").disabled = false;
+  const filter = $("invoice-layout-filter").value || "all";
+  const rows = view.records.filter(row => filter === "all" || row.status === filter);
+  const pages = Math.max(1, Math.ceil(rows.length / 25));
+  invoiceLayoutPage = Math.min(invoiceLayoutPage,pages-1);
+  $("invoice-layout-page").textContent = `Seite ${invoiceLayoutPage+1} von ${pages}`;
+  $("invoice-layout-prev").disabled = invoiceLayoutPage === 0;
+  $("invoice-layout-next").disabled = invoiceLayoutPage+1 >= pages;
+  if (!rows.length) list.append(node("p", view.total === 0 ? "Noch keine Erkennungsvorlagen für dieses Archiv gelernt." : "Keine Vorlagen in dieser Statusauswahl."));
+  const labels = {active:"Aktiv",pending:"In Prüfung",blocked:"Wegen Widerspruch gesperrt"};
+  const reasons = {
+    "replay-passed":"Alle gespeicherten Prüfbeispiele stimmen überein. Die Vorlage kann passende Folgerechnungen ohne Modell erkennen.",
+    "insufficient-evidence":"Noch nicht aktiv: Zur Aktivierung sind mindestens zwei unabhängige Belege mit unterschiedlichen bestätigten Rechnungsdaten nötig.",
+    "corpus-mismatch":"Mindestens ein geprüftes Beispiel widerspricht der Vorlage. Sie wird nicht mehr verwendet.",
+    "sample-conflict":"Derselbe Beleg hat widersprüchliche Prüfergebnisse geliefert. Die Vorlage wird nicht mehr verwendet.",
+    "capacity-counterexample":"Ein neuer geprüfter Beleg widerspricht der Vorlage. Der Lernspeicher ist voll; die Sperre bleibt gespeichert.",
+  };
+  for (const row of rows.slice(invoiceLayoutPage*25,(invoiceLayoutPage+1)*25)) {
+    const entry = node("section");
+    entry.append(node("h4", `${row.supplier || "Rechnungssteller nicht eindeutig zugeordnet"} · Vorlage ${row.rule_id.slice(0,12)}`),
+      node("p", `${labels[row.status]} · ${row.sample_count} gespeicherte Prüfbelege · ${row.distinct_date_count} unterschiedliche Rechnungsdaten`),
+      node("p", reasons[row.reason] || "Statusgrund nicht verfügbar."));
+    list.append(entry);
+  }
+  if (!stale) invoiceLayoutExpiryTimer = window.setTimeout(renderInvoiceLayouts,Math.max(1,300001-age));
+}
+$("invoice-layout-filter").addEventListener("change",()=>{invoiceLayoutPage=0;renderInvoiceLayouts();});
+$("invoice-layout-prev").addEventListener("click",()=>{invoiceLayoutPage=Math.max(0,invoiceLayoutPage-1);renderInvoiceLayouts();});
+$("invoice-layout-next").addEventListener("click",()=>{invoiceLayoutPage++;renderInvoiceLayouts();});
+$("invoice-layout-refresh").addEventListener("click",()=>run(async()=>{
+  if (state.current?.invoice_runtime) state.current.invoice_runtime.layouts = {state:"unknown"};
+  renderInvoiceLayouts();
+  const requestedAt = performance.now();
+  renderStatus(await gateway.call("status",{}),requestedAt);
+}));
 
 function renderInvoiceComparison() {
   const view = state.current?.invoice_comparison, target = $("invoice-comparison");
