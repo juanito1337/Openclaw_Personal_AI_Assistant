@@ -130,14 +130,17 @@ def test_complete_local_extraction_never_calls_model():
     assert result.status == "confirmed"
 
 
-def test_inconclusive_local_extraction_uses_model_fallback():
+def test_inconclusive_local_date_uses_model_fallback():
     extractor = InvoiceExtractor(InvoiceConfig(ocr_enabled=False), ollama_config=OllamaConfig())
+    response = {"status": "resolved", "invoice_date": {
+        "raw_value": "12.12.2026", "quote": "Berlin, 12.12.2026", "source": "native"}}
     with (
-        patch("mail_agent.invoice_extract.extract_native_text", return_value=(TEXT, "")),
-        patch.object(OllamaInvoiceReviewer, "review", return_value=proposal()),
+        patch("mail_agent.invoice_extract.extract_native_text", return_value=("Berlin, 12.12.2026", "")),
+        patch.object(OllamaInvoiceReviewer, "review_date", return_value=response),
     ):
         result = extractor.extract(b"%PDF-1.7 synthetic", message(), scanner_identity="clamav:test")
-    assert result.invoice_number.value == "DEMO-42"
+    assert result.invoice_date.value == "2026-12-12"
+    assert result.date_confirmed
     assert result.technical.model_attempted
 
 
@@ -150,7 +153,7 @@ def test_model_cannot_relabel_explicit_net_amount_as_gross():
     assert result.status == "review"
 
 
-def test_model_failure_routes_known_date_to_review_folder():
+def test_incomplete_metadata_routes_known_date_to_month():
     from types import SimpleNamespace
 
     from mail_agent.invoices import InvoiceManager
@@ -160,7 +163,7 @@ def test_model_failure_routes_known_date_to_review_folder():
     manager.config = SimpleNamespace(invoices=InvoiceConfig())
     metadata = parse_invoice_text("Rechnungsdatum: 12.12.2026", message(), method="text")
     assert metadata.date_confirmed
-    assert "/Pruefen/" in manager._target_folder(message(), metadata)
+    assert manager._target_folder(message(), metadata) == "Assistent/Rechnungen/2026/12"
     metadata = reviewed()
     assert manager._target_folder(message(), metadata) == "Assistent/Rechnungen/2026/12"
 

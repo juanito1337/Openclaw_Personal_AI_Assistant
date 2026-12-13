@@ -17,13 +17,22 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 
 from .config import InvoiceConfig, OllamaConfig
-from .invoice_model_review import FIELDS, MAX_SOURCE_CHARS, PROMPT_VERSION, OllamaInvoiceReviewer
+from .invoice_model_review import (
+    DATE_PROMPT_VERSION,
+    FIELDS,
+    MAX_SOURCE_CHARS,
+    PROMPT_VERSION,
+    OllamaInvoiceReviewer,
+)
 from .models import ParsedMessage
 
 INVOICE_EXTRACTOR_VERSION = "m10.4"
 INVOICE_RULESET_VERSION = "2026-08-16.1"
 
-_DATE_TOKEN = re.compile(r"(?<!\d)(\d{1,2}[.\-/]\d{1,2}[.\-/](?:\d{2}|\d{4})|\d{4}-\d{1,2}-\d{1,2})(?!\d)")
+_DATE_TOKEN = re.compile(
+    r"(?<!\d)(\d{1,2}[.\-/]\d{1,2}[.\-/](?:\d{2}|\d{4})|\d{4}-\d{1,2}-\d{1,2}"
+    r"|\d{1,2}\.?\s+[A-Za-zäÄ]+\s+\d{4})(?!\d)"
+)
 _AMOUNT_TOKEN = re.compile(
     r"""
     (?<![\w])
@@ -135,7 +144,7 @@ _NON_INVOICE_DATE_LABELS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "due-date",
         re.compile(
-            r"\b(?:f(?:a|ä|ae)llig(?:\s+am)?|zahlbar\s+bis|zahlungsziel|due\s+date|payment\s+due)\b",
+            r"\b(?:f(?:a|ä|ae)llig(?:keitsdatum|\s+am)?|zahlbar\s+bis|zahlungsziel|due\s+date|payment\s+due)\b",
             re.IGNORECASE,
         ),
     ),
@@ -424,6 +433,18 @@ def _parse_date(value: str) -> date | None:
             return parsed
         except ValueError:
             continue
+    months = {
+        "januar": 1, "january": 1, "februar": 2, "february": 2, "märz": 3, "maerz": 3,
+        "march": 3, "april": 4, "mai": 5, "may": 5, "juni": 6, "june": 6,
+        "juli": 7, "july": 7, "august": 8, "september": 9, "oktober": 10,
+        "october": 10, "november": 11, "dezember": 12, "december": 12,
+    }
+    match = re.fullmatch(r"(\d{1,2})\.?\s+([A-Za-zäÄ]+)\s+(\d{4})", raw)
+    if match and match[2].casefold() in months and 1970 <= int(match[3]) <= 2100:
+        try:
+            return date(int(match[3]), months[match[2].casefold()], int(match[1]))
+        except ValueError:
+            pass
     return None
 
 
@@ -1847,12 +1868,11 @@ class InvoiceExtractor:
             selected = _choose(native, ocr, requested_fields=trigger_fields)
             if not selected.date_confirmed or selected.confidence < self.config.metadata_min_confidence:
                 selected.status = "review"
-            if selected.status != "confirmed" and self.ollama_config is not None:
-                selected = review_invoice(selected, native_text=native_text, ocr_text=ocr_text,
+            if not selected.date_confirmed and self.ollama_config is not None:
+                selected = review_invoice_date(selected, native_text=native_text, ocr_text=ocr_text,
                                           config=self.ollama_config)
                 if selected.confidence < self.config.metadata_min_confidence:
                     selected.status = "review"
-                    selected.technical.model_status = "review"
             return selected
 
 def _grounded_value(name: str, item: dict, sources: dict[str, str]) -> str:
@@ -1872,7 +1892,17 @@ def _grounded_value(name: str, item: dict, sources: dict[str, str]) -> str:
     # Recover the label from the source; a model may quote only the value.
     document = sources[source]
     if document.count(quote) != 1:
-        raise ValueError("ambiguous-source-quote")
+        contexts = set()
+        for occurrence in re.finditer(re.escape(quote), document):
+            begin = document.rfind("\n", 0, occurrence.start()) + 1
+            end = document.find("\n", occurrence.end())
+            line = document[begin:end if end >= 0 else len(document)]
+            preceding = document[:begin].rstrip("\n").rsplit("\n", 1)[-1]
+            if line.strip() == raw and preceding and not re.search(r"\d", preceding):
+                line = preceding + "\n" + line
+            contexts.add(line)
+        if name != "invoice_date" or len(contexts) != 1:
+            raise ValueError("ambiguous-source-quote")
     start = document.index(quote)
     line_start = document.rfind("\n", 0, start) + 1
     line_end = document.find("\n", start + len(quote))
@@ -1884,7 +1914,9 @@ def _grounded_value(name: str, item: dict, sources: dict[str, str]) -> str:
     if name == "invoice_date":
         parsed_date = _parse_date(raw)
         role, _ = _date_role(quote)
-        if parsed_date is None or role in {"service-date", "delivery-date", "order-date", "due-date"}:
+        if parsed_date is None or role in {
+            "service-date", "delivery-date", "order-date", "due-date", "payment-date"
+        }:
             raise ValueError("invalid-invoice-date")
         return parsed_date.isoformat()
     if name == "invoice_number":
@@ -2026,3 +2058,59 @@ def review_invoice(
     finally:
         # Do not log prompts, document text or model response bodies.
         original.technical.model_duration_ms = round((time.monotonic() - started) * 1000, 3)
+
+
+def review_invoice_date(metadata: InvoiceMetadata, *, native_text: str, ocr_text: str,
+                        config: OllamaConfig) -> InvoiceMetadata:
+    """Resolve archive date independently; other review fields remain unchanged."""
+    result = copy.deepcopy(metadata)
+    if result.date_confirmed:
+        return result
+    technical = result.technical
+    technical.model_attempted = True
+    technical.model_name = config.model
+    technical.model_prompt_version = DATE_PROMPT_VERSION
+    started = time.monotonic()
+    sources = {"native": native_text[:MAX_SOURCE_CHARS], "ocr": ocr_text[:MAX_SOURCE_CHARS]}
+    technical.model_input_truncated = any(len(t) > MAX_SOURCE_CHARS for t in (native_text, ocr_text))
+    try:
+        response = OllamaInvoiceReviewer(config).review_date({"sources": sources})
+        if set(response) != {"status", "invoice_date"} or response["status"] not in {"resolved", "uncertain"}:
+            raise ValueError("response-shape")
+        if response["status"] == "uncertain":
+            technical.model_status = "uncertain"
+            return result
+        if technical.model_input_truncated:
+            raise ValueError("input-truncated")
+        if any(c.field == "invoice_date" and c.excluded_reason.startswith("conflicting-")
+               for c in result.field_candidates) or "fusion:invoice_date-conflict" in result.review_reasons:
+            raise ValueError("date-candidate-conflict")
+        item = response["invoice_date"]
+        # Normalize whitespace only. Keep line boundaries so excluded date roles
+        # are checked in their original line context, not a model-selected quote.
+        normalized = {k: "\n".join(_clean_line(line) for line in text.splitlines())
+                      for k, text in sources.items()}
+        item = dict(item)
+        item["raw_value"] = _clean_line(item["raw_value"])
+        item["quote"] = "\n".join(_clean_line(line) for line in item["quote"].splitlines())
+        value = _grounded_value("invoice_date", item, normalized)
+        if not value:
+            raise ValueError("missing-date")
+        result.invoice_date = FieldValue(value, 0.90, item["quote"])
+        result.field_candidates.append(FieldCandidate(
+            field="invoice_date", role="invoice-date", raw_value=item["raw_value"],
+            normalized_value=value, source="ollama-" + item["source"],
+            evidence_type="verified-document-quote", evidence=item["quote"], confidence=0.90))
+        result.method += "+ollama-date"
+        technical.model_status = "date-confirmed"
+        return _finalize_metadata(result)
+    except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, AttributeError) as exc:
+        technical.model_status = (
+            "failed" if isinstance(exc, (OSError, http.client.HTTPException)) else "evidence-invalid"
+        )
+        reason = "model:unavailable" if technical.model_status == "failed" else "model:date-evidence-invalid"
+        if reason not in result.review_reasons:
+            result.review_reasons.append(reason)
+        return result
+    finally:
+        technical.model_duration_ms = round((time.monotonic() - started) * 1000, 3)

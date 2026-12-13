@@ -30,7 +30,7 @@ def _invoice() -> dict[str, object]:
         "tax_amount_cents": -1900,
         "currency": "EUR",
         "due_date": "2020-02-01",
-        "extraction_status": "confirmed",
+        "extraction_status": "confirmed-manual",
         "extraction_confidence": 0.95,
         "extraction_method": "text",
         "extraction_json": '{"synthetic_provenance":"unchanged"}',

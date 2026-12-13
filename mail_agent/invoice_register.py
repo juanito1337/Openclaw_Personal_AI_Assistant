@@ -29,10 +29,12 @@ HEADERS = (
     "Nextcloud-Pfad",
     "Originaldatei",
     "SHA256",
+    "Offene Felder",
+    "Prüfhinweise",
 )
 _UNTRUSTED_TEXT_COLUMNS = frozenset({
     "Rechnungsnummer", "Rechnungssteller", "Kategorie", "Währung", "Erkennung",
-    "Nextcloud-Pfad", "Originaldatei", "SHA256",
+    "Nextcloud-Pfad", "Originaldatei", "SHA256", "Offene Felder", "Prüfhinweise",
 })
 
 
@@ -88,7 +90,7 @@ def _row(item: Any) -> dict[str, str]:
         "Nettobetrag": _amount(item["net_amount_cents"]),
         "USt-Betrag": _amount(item["tax_amount_cents"]),
         "Bruttobetrag": _amount(item["gross_amount_cents"]),
-        "Währung": str(item["currency"] or "EUR"),
+        "Währung": str(item["currency"] or ""),
         "Fälligkeitsdatum": _german_date(str(item["due_date"] or "")),
         "Erkennung": str(item["extraction_method"] or ""),
         "Konfidenz": f"{float(item['extraction_confidence'] or 0.0):.2f}".replace(".", ","),
@@ -96,6 +98,48 @@ def _row(item: Any) -> dict[str, str]:
         "Originaldatei": str(item["original_filename"] or ""),
         "SHA256": str(item["attachment_hash"] or ""),
     }
+    if str(item["extraction_status"]) != "confirmed-manual":
+        try:
+            details = json.loads(item["extraction_json"] or "{}")
+            if not isinstance(details, dict):
+                details = {}
+        except (ValueError, KeyError, IndexError, TypeError):
+            details = {}
+        labels = {"invoice_date": ("Rechnungsdatum", .85), "invoice_number": ("Rechnungsnummer", .75),
+                  "supplier": ("Rechnungssteller", .55), "gross_amount": ("Bruttobetrag", .8),
+                  "net_amount": ("Nettobetrag", .8), "tax_amount": ("USt-Betrag", .8),
+                  "currency": ("Währung", .9)}
+        reasons = details.get("review_reasons", [])
+        reasons = [str(reason)[:160] for reason in reasons[:20]] if isinstance(reasons, list) else []
+        if not details:
+            reasons.append("metadata:evidence-missing-or-invalid")
+        conflicts: set[str] = set()
+        for reason in reasons:
+            if reason.startswith("amount:"):
+                affected = [name for name in ("gross_amount", "net_amount", "tax_amount", "currency")
+                            if name in reason]
+                conflicts.update(affected or ("gross_amount", "net_amount", "tax_amount"))
+                if "currency" in reason:
+                    conflicts.update(("currency", "gross_amount", "net_amount", "tax_amount"))
+            if reason.startswith("fusion:") and reason.endswith("-conflict"):
+                conflicts.add(reason.removeprefix("fusion:").removesuffix("-conflict"))
+        open_fields = []
+        for name, (label, threshold) in labels.items():
+            field_value = details.get(name)
+            if (not isinstance(field_value, dict) or not field_value.get("value") or
+                    not isinstance(field_value.get("confidence"), (int, float)) or
+                    field_value["confidence"] < threshold or name in conflicts):
+                row[label] = ""
+            if not row[label]:
+                open_fields.append(label)
+        row["Offene Felder"] = ", ".join(open_fields)
+        row["Prüfhinweise"] = "; ".join(reasons)
+        if reasons or any(label in open_fields for label in (
+                "Rechnungsdatum", "Rechnungsnummer", "Rechnungssteller", "Bruttobetrag", "Währung")):
+            row["Status"] = "Prüfen"
+    else:
+        row["Offene Felder"] = ""
+        row["Prüfhinweise"] = ""
     return {
         key: _safe_csv_text(value) if key in _UNTRUSTED_TEXT_COLUMNS else value
         for key, value in row.items()

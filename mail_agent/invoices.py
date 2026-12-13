@@ -397,7 +397,7 @@ class InvoiceManager:
                     nextcloud_path=remote_path,
                     size_bytes=attachment.size,
                     status=status,
-                    **self._metadata_record(message, metadata),
+                    **record,
                 )
                 register_result = self._sync_register(self._register_year(message, metadata))
                 if not register_result.ok:
@@ -537,7 +537,7 @@ class InvoiceManager:
             "gross_amount_cents": amount_to_cents(metadata.gross_amount.value),
             "net_amount_cents": amount_to_cents(metadata.net_amount.value),
             "tax_amount_cents": amount_to_cents(metadata.tax_amount.value),
-            "currency": metadata.currency.value or "EUR",
+            "currency": metadata.currency.value,
             "due_date": metadata.due_date.value,
             "extraction_status": metadata.status,
             "extraction_confidence": metadata.confidence,
@@ -565,7 +565,7 @@ class InvoiceManager:
     def _target_folder(self, message: ParsedMessage, metadata: InvoiceMetadata | None = None) -> str:
         base = str(PurePosixPath("/" + self.settings.folder.lstrip("/"))).lstrip("/")
         received = self._message_date(message)
-        if metadata is not None and (not metadata.date_confirmed or metadata.status != "confirmed"):
+        if metadata is not None and not metadata.date_confirmed:
             review = safe_filename(self.config.invoices.review_subfolder, "Pruefen")
             return f"{base}/{review}/{received:%Y}/{received:%m}"
         if not self.settings.organize_by_year_month:
@@ -582,7 +582,7 @@ class InvoiceManager:
         self, message: ParsedMessage, attachment: ExtractedAttachment, metadata: InvoiceMetadata | None = None
     ) -> str:
         received = self._message_date(message)
-        if metadata is not None and metadata.date_confirmed and metadata.status == "confirmed":
+        if metadata is not None and metadata.date_confirmed:
             date_prefix = metadata.invoice_date.value
             sender_value = metadata.supplier.value or message.sender_domain or message.sender_name or "unbekannt"
             number = safe_filename(metadata.invoice_number.value, "rechnung")[:60]

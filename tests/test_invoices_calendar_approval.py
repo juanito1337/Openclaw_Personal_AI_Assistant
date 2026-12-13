@@ -209,7 +209,7 @@ class InvoiceCalendarApprovalTests(unittest.TestCase):
         self.assertIn(b"Rechnungsdatum", bridge.registers[0][2])
 
 
-    def test_safe_date_with_missing_required_fields_archives_in_review(self) -> None:
+    def test_safe_date_with_missing_required_fields_archives_by_date(self) -> None:
         self.config.invoices.enabled = True
         bridge = FakeAssistantBridge()
         settings = InvoiceToolSettings(enabled=True, folder="Assistent/Rechnungen")
@@ -228,8 +228,8 @@ class InvoiceCalendarApprovalTests(unittest.TestCase):
         )
         result = manager.process(message, classification)
         self.assertEqual(result.status, "invoice-archived-metadata-review")
-        self.assertRegex(bridge.uploads[0][0], r"^Assistent/Rechnungen/Pruefen/2026/07/")
-        self.assertIn("/Pruefen/", bridge.uploads[0][0])
+        self.assertRegex(bridge.uploads[0][0], r"^Assistent/Rechnungen/2026/05/")
+        self.assertNotIn("/Pruefen/", bridge.uploads[0][0])
         self.assertEqual(bridge.registers[0][1], "Assistent/Rechnungen/2026/Rechnungen_2026.csv")
         self.assertIn("Prüfen".encode(), bridge.registers[0][2])
 

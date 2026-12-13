@@ -115,13 +115,15 @@ def validate_register(snapshot, path: str, data: bytes) -> dict:
         text = data.decode("utf-8-sig")
         rows = csv.reader(io.StringIO(text), delimiter=";", strict=True)
         header = next(rows)
-        if header != REGISTER_HEADER.split(";"):
+        if header not in (
+            REGISTER_HEADER.split(";"), (REGISTER_HEADER + ";Offene Felder;Prüfhinweise").split(";")
+        ):
             raise ValueError("archive-register-schema-invalid")
         seen = set()
         for row in rows:
-            if len(row) != len(header) or not re.fullmatch(r"[a-f0-9]{64}", row[-1]) or row[-1] in seen:
+            if len(row) != len(header) or not re.fullmatch(r"[a-f0-9]{64}", row[15]) or row[15] in seen:
                 raise ValueError("archive-register-row-invalid")
-            seen.add(row[-1])
+            seen.add(row[15])
             require_archive(snapshot, path=row[13])
     except (UnicodeError, StopIteration, csv.Error) as exc:
         raise ValueError("archive-register-schema-invalid") from exc

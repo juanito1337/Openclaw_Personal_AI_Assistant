@@ -284,7 +284,9 @@ class NextcloudFiles:
         except UnicodeDecodeError as exc:
             raise ValueError("Rechnungsregister ist kein UTF-8-CSV") from exc
         first_line = text.splitlines()[0] if text.splitlines() else ""
-        if first_line != self._MANAGED_REGISTER_HEADER:
+        if first_line not in (
+            self._MANAGED_REGISTER_HEADER, self._MANAGED_REGISTER_HEADER + ";Offene Felder;Prüfhinweise"
+        ):
             raise ValueError("Rechnungsregister besitzt nicht das kontrollierte CSV-Schema")
 
         parent = str(PurePosixPath(clean).parent)

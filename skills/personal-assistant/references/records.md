@@ -7,20 +7,19 @@ questions about known invoices; memory and workspace search cannot establish an
 empty register. Use only registered `invoices` commands. Native PDF text is read
 first. Local Tesseract OCR is a bounded fallback only while invoice date, invoice
 number, gross amount or a document-backed supplier remains missing or unusable;
-complete usable required fields must not trigger OCR. If the final local result
-is still review, the configured Ollama coordinator performs one bounded invoice
-second pass (30 seconds queue, 90 seconds inference, 5 seconds transport margin).
-The invoice-specific prompt receives at most 12000 native and 12000 OCR characters;
-truncation is explicit. Every proposed field needs a literal document quotation.
-Validate that quotation, field role, normalization, known confirmed values and final
-arithmetic before using it. Unknown, contradictory or unavailable model results
-remain review; a model answer never directly selects a filesystem path. Technical
-evidence exposes model use/outcome without document text. The confirmed invoice date
-comes from the PDF, never only from mail date, filename,
-service/delivery/due date. Confirmed metadata controls `YYYY/MM` through the invoice date. Any final review
-result routes the PDF to `Pruefen/YYYY/MM` using the incoming message date, even
-when its invoice date alone was recognized. Optional fields need not all be filled
-for a confirmed result.
+complete usable required fields must not trigger OCR. If the local invoice date remains uncertain, the configured Ollama coordinator performs
+one bounded date-only second pass (30 seconds queue, 90 seconds inference, 5 seconds
+transport margin). Other missing or conflicting fields do not trigger this model call.
+The prompt receives at most 12000 native and 12000 OCR characters. Truncated input,
+unverifiable quotes, conflicting invoice dates and excluded date roles remain review.
+Only whitespace normalization is permitted for evidence; no invented document values.
+The model never selects filesystem paths.
+
+A confirmed invoice date controls YYYY/MM independently of the overall review status.
+Only an uncertain invoice date routes to Pruefen/YYYY/MM using the incoming date.
+The CSV preserves Status=Prüfen for incomplete metadata and adds Offene Felder and
+Prüfhinweise; unsafe values stay blank. Existing legacy CSV headers remain readable.
+Manual corrections remain authoritative. Technical model outcomes contain no raw text.
 
 `invoices status`, `list`, `review` and `audit` remain available when automatic
 archiving is disabled, including after managed Nextcloud account onboarding.

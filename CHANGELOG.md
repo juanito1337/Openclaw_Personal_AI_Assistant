@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Invoice filing now uses a verified invoice date independently of completeness. A date-only Ollama prompt resolves uncertain dates; CSV review columns preserve open fields and diagnostics without blocking dated filing. Legacy register headers remain compatible.
+
 - Unklare Rechnungen erhalten nach PDF-Text und OCR eine begrenzte Zweitpruefung
   ueber das konfigurierte Ollama-Modell. Ein Rechnungs-Prompt verlangt woertliche
   Belegstellen; erfundene Werte, bekannte Widersprueche und unplausible Summen

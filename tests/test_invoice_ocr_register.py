@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import sqlite3
 from pathlib import Path
 from unittest.mock import patch
@@ -100,7 +101,15 @@ def test_register_is_semicolon_utf8_bom_and_german_formatted(tmp_path: Path) -> 
             invoice_number="RE-4711", supplier="Beispiel GmbH", category="Software/IT",
             gross_amount_cents=119000, net_amount_cents=100000, tax_amount_cents=19000,
             currency="EUR", due_date="2026-08-14", extraction_status="confirmed",
-            extraction_confidence=0.94, extraction_method="text", extraction_json="{}", register_year=2026,
+            extraction_confidence=0.94, extraction_method="text",
+            extraction_json=json.dumps({
+                name: {"value": value, "confidence": .95}
+                for name, value in {
+                    "invoice_date": "2026-07-15", "invoice_number": "RE-4711", "supplier": "Beispiel GmbH",
+                    "gross_amount": "1190.00", "net_amount": "1000.00",
+                    "tax_amount": "190.00", "currency": "EUR"
+                }.items()
+            }), register_year=2026,
         )
         legacy_dir = tmp_path / "register"
         config = InvoiceConfig(register_dir=legacy_dir)
@@ -192,7 +201,7 @@ def test_review_target_uses_received_date_not_guessed_invoice_date(tmp_path: Pat
     assert manager._target_folder(message(), metadata).endswith("Pruefen/2026/07")
 
 
-def test_unresolved_required_metadata_routes_to_review_even_with_safe_date() -> None:
+def test_unresolved_required_metadata_routes_by_safe_date() -> None:
     manager = object.__new__(InvoiceManager)
     manager.settings = type("Settings", (), {"folder": "Assistent/Rechnungen", "organize_by_year_month": True})()
     manager.config = type("Config", (), {"invoices": InvoiceConfig(review_subfolder="Pruefen")})()
@@ -201,7 +210,7 @@ def test_unresolved_required_metadata_routes_to_review_even_with_safe_date() -> 
         status="review",
         issues=["Bruttobetrag nicht eindeutig"],
     )
-    assert manager._target_folder(message(), metadata).startswith("Assistent/Rechnungen/Pruefen/")
+    assert manager._target_folder(message(), metadata) == "Assistent/Rechnungen/2026/06"
 
 
 def test_native_pdf_text_with_safe_date_does_not_trigger_ocr() -> None:

@@ -302,3 +302,28 @@ def test_invoice_child_measurement_from_old_revision_is_not_reused(tmp_path, mon
         )
     assert rejected.value.code == "rights-unverified"
     assert service.store.snapshot() == snapshot
+
+
+def test_extended_register_validates_hash_before_review_columns(tmp_path):
+    import csv
+    import io
+
+    from personal_assistant.invoice_archive import REGISTER_HEADER, validate_register
+
+    snapshot = selected(tmp_path).snapshot()
+    columns = REGISTER_HEADER.split(';') + ['Offene Felder', 'Prüfhinweise']
+    row = [''] * len(columns)
+    row[13] = 'Belege/2026/12/test.pdf'
+    row[15] = 'a' * 64
+    row[16:] = ['Bruttobetrag', 'amount:arithmetic-mismatch']
+    def payload():
+        output = io.StringIO()
+        writer = csv.writer(output, delimiter=';')
+        writer.writerow(columns)
+        writer.writerow(row)
+        return output.getvalue().encode('utf-8-sig')
+    validate_register(snapshot, 'Belege/2026/Rechnungen_2026.csv', payload())
+    row[15] = 'invalid'
+    row[-1] = 'a' * 64
+    with pytest.raises(ValueError, match='row-invalid'):
+        validate_register(snapshot, 'Belege/2026/Rechnungen_2026.csv', payload())

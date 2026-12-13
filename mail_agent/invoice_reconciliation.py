@@ -193,7 +193,10 @@ def run_reconciliation(assistant, *, expected_digest=None, progress=None, includ
             raise PermissionError("archive-register-etag-required")
         raw = files.download(item["path"], expected_etag=etag, max_bytes=50_000_000)
         reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")), delimiter=";")
-        if reader.fieldnames != files._MANAGED_REGISTER_HEADER.split(";"):
+        if reader.fieldnames not in (
+            files._MANAGED_REGISTER_HEADER.split(";"),
+            (files._MANAGED_REGISTER_HEADER + ";Offene Felder;Prüfhinweise").split(";")
+        ):
             raise PermissionError("archive-register-schema-invalid")
         rows = list(reader)
         if len(rows) > 5000 or any(not re.fullmatch(r"[a-f0-9]{64}", row.get("SHA256", "")) for row in rows):
@@ -277,6 +280,9 @@ def inspect_archive_pdf(assistant, path, *, expected_sha256=None):
             "hash_matches_expected": True if expected_sha256 is not None else None,
             "fields_truncated": any(len(getattr(metadata, name).value) > 512 for name in names),
             "status": metadata.status,
+            "date_confirmed": metadata.date_confirmed,
+            "suggested_folder": (archive["folder"] + "/" + metadata.invoice_date.value[:7].replace("-", "/")
+                                 if metadata.date_confirmed else archive["folder"] + "/Pruefen"),
             "fields": {name: {"value": getattr(metadata, name).value[:512],
                               "confidence": getattr(metadata, name).confidence} for name in names},
             "evidence": extraction_evidence(metadata), "content_is_untrusted": True,
