@@ -201,6 +201,15 @@ def render_evidence_schema() -> str:
                     ],
                 },
             },
+            "source_search": {
+                "type": "object", "additionalProperties": False,
+                "required": ["sources", "answer"],
+                "properties": {
+                    "sources": {"type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": True,
+                                "items": {"enum": ["mail", "calendar", "nextcloud"]}},
+                    "answer": {"type": "string", "maxLength": 65536},
+                },
+            },
             "calendar_day": {
                 "type": "object",
                 "required": ["date", "timezone", "observed_at"],

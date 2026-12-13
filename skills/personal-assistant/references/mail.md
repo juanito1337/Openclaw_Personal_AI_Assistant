@@ -4,6 +4,41 @@ Mail is a tool of the Personal Assistant. Use only registered `mail` commands fr
 the [generated tool contract](tool-contract.md). Never run the legacy systemd mail
 writer beside the container mail worker.
 
+## Source-aware travel search
+
+For a personal flight/travel information query, use the native runtime read tool
+with `operation="assistant.search.sources"`, `arguments.query` containing the
+concrete subject/destination phrase (preserve meaningful names), and
+`arguments.sources="mail,calendar,nextcloud"`. Explicit sources/exclusions in the
+current request override that default: a mail-only flight request uses `mail`;
+"nicht im Kalender" excludes `calendar`. Use the exact current `SOURCE_SEARCH_PLAN_V1`.
+Do not treat ordinary explanatory questions as a private-data search. If the
+search term is missing, ask exactly: "Wonach soll ich suchen? Bitte nenne
+Reiseziel, Flugnummer oder einen Suchbegriff."
+
+The registered CLI is `search-sources --query "La Palma" --sources
+"mail,calendar,nextcloud"`. It composes existing registered searches, with an
+independent 30-second deadline and at most five results per source. Current account
+and profile rights are checked before reads and before publication. No source
+selection grants access or authorizes a write. File results are supplementary
+local-index evidence, never proof of current remote completeness or absence.
+
+Return the tool's current-turn `answer` unchanged. The native delivery guard
+publishes that source-labelled report even when the model's completion differs.
+Mail, calendar and indexed-file references remain separate; partial results survive
+another source's failure. Inspect source `state`, `diagnostics`, `next_step` and
+`absence_proven`; a source failure is not an empty source. Safe known limitation
+codes, folder coverage and stale evidence are retained; arbitrary connector error
+text is not exposed. Use the reported registered diagnostic path for a failure,
+never automatic configuration repair. Matching flight number/date labels only a
+possible relationship. Different times remain unresolved until their timezone
+and meaning are checked. Do not combine records or claim a booking was changed.
+
+Plans and evidence are bound to the current turn. No previous-turn evidence or
+write authorization is reused. After an incomplete conversational follow-up,
+restate the concrete query and desired sources or use the fixed clarification.
+Today's-calendar and write/preview workflows keep their existing contracts.
+
 ## Read and search
 
 For questions about current mailbox contents use `mail list`, `mail search` and

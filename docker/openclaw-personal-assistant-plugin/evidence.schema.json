@@ -63,6 +63,7 @@
         "assistant.scheduler.focus",
         "assistant.scheduler.status",
         "assistant.search",
+        "assistant.search.sources",
         "assistant.setup.standard-operations",
         "assistant.status",
         "assistant.talk.doctor",
@@ -366,6 +367,33 @@
         ]
       }
     },
+    "source_search": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sources",
+        "answer"
+      ],
+      "properties": {
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "mail",
+              "calendar",
+              "nextcloud"
+            ]
+          }
+        },
+        "answer": {
+          "type": "string",
+          "maxLength": 65536
+        }
+      }
+    },
     "calendar_day": {
       "type": "object",
       "required": [
@@ -434,6 +462,7 @@
           "assistant.scheduler.focus",
           "assistant.scheduler.status",
           "assistant.search",
+          "assistant.search.sources",
           "assistant.setup.standard-operations",
           "assistant.status",
           "assistant.talk.doctor",

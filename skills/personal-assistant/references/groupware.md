@@ -83,6 +83,14 @@ full binary content that no registered command exposes, report only that precise
 operation as unavailable after these attempts; never claim that Nextcloud access
 or its native connector is missing.
 
+For broad personal travel searches, follow the
+[source-aware search contract](mail.md#source-aware-travel-search). The composite
+search checks calendar collections through `calendar search` and authorized file
+index rows through `search --source-type nextcloud-file`. Calendar hits retain
+both UID and resource identity; file-index hits are not a fresh remote listing.
+Explicitly excluded sources must not be queried, and a calendar outage cannot
+invalidate an independently evidenced mail hit.
+
 ## Shared existing-object contract
 
 - Calendar, task and contact status/list/search operations accept an optional

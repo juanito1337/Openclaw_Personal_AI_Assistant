@@ -20,6 +20,7 @@ Konfigurationsfreie Sicht: `./scripts/assistant.sh tools list --catalog` und
 | `assistant.version.history` | `read` | nein | `none` | `always` | `./scripts/assistant.sh version --verify --history --limit 10` | `AGENTS.md` | `tests/test_m5_tool_contract.py` |
 | `assistant.version.since` | `read` | nein | `none` | `always` | `./scripts/assistant.sh version --verify --history --since "<Version>" --limit 20` | `AGENTS.md` | `tests/test_m5_tool_contract.py` |
 | `assistant.search` | `read` | nein | `none` | `always` | `./scripts/assistant.sh search "<Suchbegriff>"` | `AGENTS.md` | `tests/test_m5_tool_contract.py` |
+| `assistant.search.sources` | `read` | nein | `none` | `always` | `./scripts/assistant.sh search-sources --query "<query>" --sources "<sources>"` | `skills/personal-assistant/references/mail.md` | `tests/test_multi_source_search.py` |
 | `assistant.setup.standard-operations` | `local-write` | nein | `explicit-user-standard-operations-profile` | `always` | `./scripts/assistant.sh setup standard-operations --yes` | `docs/STANDARD_OPERATIONS.md` | `tests/test_standard_operations_profile.py` |
 | `assistant.resources.status` | `read` | nein | `none` | `always` | `./scripts/assistant.sh resources status` | `docs/RESOURCE_IDENTITY_M16.md` | `tests/test_resource_identity_m164.py` |
 | `assistant.resources.calendar-migration-preview` | `read` | nein | `none` | `always` | `./scripts/assistant.sh resources calendar-migration --dry-run` | `docs/RESOURCE_IDENTITY_M16.md` | `tests/test_resource_identity_m164.py` |

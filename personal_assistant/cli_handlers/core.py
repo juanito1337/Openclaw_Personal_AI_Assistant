@@ -78,6 +78,19 @@ def handle(args: argparse.Namespace, assistant: Any, emit: Callable[[Any], None]
         if result.get("resume_required") and os.environ.get("OPENCLAW_BATCHED_JOB") == "1":
             return 75
         return 0 if result.get("ok", True) else 1
+    if args.command == "search-sources":
+        from personal_assistant.multi_source_search import run_registered, search_sources
+
+        initial = load_access_snapshot()
+        verify_native_access(initial)
+        result = search_sources(
+            args.query, [value.strip() for value in args.sources.split(",")],
+            run=lambda source, query: run_registered(source, query, config=assistant.config.path),
+        )
+        with admit_projection(initial) as current:
+            verify_native_access(current)
+            emit(result)
+        return 0
     if args.command == "search":
         limit = args.limit or assistant.config.search.default_limit
         initial = load_access_snapshot()

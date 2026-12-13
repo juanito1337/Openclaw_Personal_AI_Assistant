@@ -2,7 +2,7 @@
   "schema_version": 1,
   "inventory_date": "2026-08-06",
   "source_scope": "all Python modules, shell entrypoints, skills, systemd units, migrations and Markdown documents",
-  "component_count": 697,
+  "component_count": 701,
   "classification_values": [
     "active",
     "compatibility",
@@ -101,7 +101,7 @@
         "docs/superpowers/plans/2026-11-28-nextcloud-setup-overview.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-12-13T09:46:07+01:00",
+      "last_git_change": "2026-12-13T15:00:02+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -5074,7 +5074,7 @@
       "test_evidence": [],
       "documentation_evidence": [],
       "line_coverage_percent": null,
-      "last_git_change": null,
+      "last_git_change": "2026-12-13T15:00:02+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -5093,6 +5093,24 @@
       "documentation_evidence": [],
       "line_coverage_percent": null,
       "last_git_change": "2026-12-13T00:51:05+01:00",
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-12-13-multi-source-search.md",
+      "types": [
+        "document"
+      ],
+      "owner": "Documentation Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [],
+      "documentation_evidence": [],
+      "line_coverage_percent": null,
+      "last_git_change": null,
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -5968,7 +5986,7 @@
         "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
       ],
       "line_coverage_percent": 49.21,
-      "last_git_change": "2026-12-13T09:46:07+01:00",
+      "last_git_change": "2026-12-13T15:00:02+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -6326,8 +6344,8 @@
         "tests/test_invoice_layout_learning.py"
       ],
       "documentation_evidence": [],
-      "line_coverage_percent": 88.95,
-      "last_git_change": "2026-12-13T09:46:07+01:00",
+      "line_coverage_percent": 90.61,
+      "last_git_change": "2026-12-13T15:00:02+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -7259,7 +7277,7 @@
         "tests/test_agent_execution_reliability.py"
       ],
       "documentation_evidence": [],
-      "line_coverage_percent": 90.7,
+      "line_coverage_percent": 91.36,
       "last_git_change": "2026-10-22T12:48:43+02:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -7383,13 +7401,14 @@
         "tests/test_m8_skill_contract.py",
         "tests/test_mail_learning_quality_m167.py",
         "tests/test_mail_recent.py",
+        "tests/test_multi_source_search.py",
         "tests/test_native_mail_dry_run_timeout.py",
         "tests/test_nextcloud_resource_tool_contract.py"
       ],
       "documentation_evidence": [
         "docs/superpowers/plans/2026-11-26-chat-mail-dry-run.md"
       ],
-      "line_coverage_percent": 85.59,
+      "line_coverage_percent": 86.16,
       "last_git_change": "2026-12-09T15:14:57+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -7764,6 +7783,7 @@
         "tests/test_mail_search_lexical_m114.py",
         "tests/test_mail_search_reconcile_m113.py",
         "tests/test_mail_threads_m115.py",
+        "tests/test_multi_source_search.py",
         "tests/test_nextcloud_action_binding.py",
         "tests/test_nextcloud_file_read.py",
         "tests/test_nextcloud_local_visibility.py",
@@ -7891,7 +7911,7 @@
       "documentation_evidence": [
         "docs/superpowers/plans/2026-11-22-nextcloud-access.md"
       ],
-      "line_coverage_percent": 19.88,
+      "line_coverage_percent": 25.0,
       "last_git_change": "2026-11-22T09:21:55+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
@@ -9556,6 +9576,32 @@
       "rollback_relevance": "none"
     },
     {
+      "path": "personal_assistant/multi_source_search.py",
+      "types": [
+        "python-module"
+      ],
+      "owner": "Core Maintainers",
+      "classification": "active",
+      "productive_callers": [
+        "personal_assistant/cli_handlers/core.py",
+        "personal_assistant/tool_catalog/runtime.py"
+      ],
+      "test_evidence": [
+        "tests/test_multi_source_search.py"
+      ],
+      "documentation_evidence": [
+        "docs/COMMAND_REFERENCE.md",
+        "skills/personal-assistant/references/tool-contract.md"
+      ],
+      "line_coverage_percent": 92.06,
+      "last_git_change": null,
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
       "path": "personal_assistant/nextcloud_access.py",
       "types": [
         "python-module"
@@ -10815,6 +10861,26 @@
       ],
       "line_coverage_percent": 86.08,
       "last_git_change": "2026-08-06T15:45:31+02:00",
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
+      "path": "personal_assistant/source_search_plan.py",
+      "types": [
+        "python-module"
+      ],
+      "owner": "Core Maintainers",
+      "classification": "active",
+      "productive_callers": [],
+      "test_evidence": [
+        "tests/test_multi_source_search.py"
+      ],
+      "documentation_evidence": [],
+      "line_coverage_percent": 100.0,
+      "last_git_change": null,
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -12458,7 +12524,8 @@
         "docs/superpowers/plans/2026-12-09-nextcloud-read-latency.md",
         "docs/superpowers/plans/2026-12-12-invoice-check-progress.md",
         "docs/superpowers/plans/2026-12-13-invoice-date-routing.md",
-        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md"
+        "docs/superpowers/plans/2026-12-13-invoice-ollama-fallback.md",
+        "docs/superpowers/plans/2026-12-13-multi-source-search.md"
       ],
       "line_coverage_percent": null,
       "last_git_change": "2026-11-22T09:21:55+01:00",
@@ -13357,7 +13424,8 @@
       "owner": "Tool Contract Maintainers",
       "classification": "active",
       "productive_callers": [
-        "personal_assistant/tool_catalog/mail.py"
+        "personal_assistant/tool_catalog/mail.py",
+        "personal_assistant/tool_catalog/runtime.py"
       ],
       "test_evidence": [
         "tests/test_m8_skill_contract.py",
@@ -13371,7 +13439,8 @@
         "docs/MAIL_SEARCH_INDEXING_ROADMAP.md",
         "docs/RELEASE_3_4_0_R28.md",
         "skills/personal-assistant/SKILL.md",
-        "skills/personal-assistant/references/commands.md"
+        "skills/personal-assistant/references/commands.md",
+        "skills/personal-assistant/references/groupware.md"
       ],
       "line_coverage_percent": null,
       "last_git_change": "2026-12-11T13:28:44+01:00",
@@ -13429,7 +13498,7 @@
         "skills/personal-assistant/references/commands.md"
       ],
       "line_coverage_percent": null,
-      "last_git_change": "2026-12-13T09:46:07+01:00",
+      "last_git_change": "2026-12-13T15:00:02+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -14969,7 +15038,7 @@
       "test_evidence": [],
       "documentation_evidence": [],
       "line_coverage_percent": null,
-      "last_git_change": "2026-12-13T09:46:07+01:00",
+      "last_git_change": "2026-12-13T15:00:02+01:00",
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"
@@ -16083,6 +16152,29 @@
       "documentation_evidence": [],
       "line_coverage_percent": null,
       "last_git_change": "2026-08-17T23:33:22+02:00",
+      "runtime_telemetry": {
+        "status": "not-collected",
+        "reason": "M6 inventory stores no user content or production telemetry"
+      },
+      "rollback_relevance": "none"
+    },
+    {
+      "path": "tests/test_multi_source_search.py",
+      "types": [
+        "python-module"
+      ],
+      "owner": "Quality Maintainers",
+      "classification": "active",
+      "productive_callers": [
+        "personal_assistant/tool_catalog/runtime.py"
+      ],
+      "test_evidence": [],
+      "documentation_evidence": [
+        "docs/COMMAND_REFERENCE.md",
+        "skills/personal-assistant/references/tool-contract.md"
+      ],
+      "line_coverage_percent": null,
+      "last_git_change": null,
       "runtime_telemetry": {
         "status": "not-collected",
         "reason": "M6 inventory stores no user content or production telemetry"

@@ -1,3 +1,4 @@
+import { sourceSearchBlock, sourceSearchAnswer } from "./source-search.js";
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -262,7 +263,7 @@ function recordActionEvidence(currentRun, operation, evidence, payload, args) {
 
 function rememberEvidence(key, evidence) {
   if (!runRetention.has(key)) return;
-  const rows = evidenceByRun.get(key) ?? [];
+  const rows = (evidenceByRun.get(key) ?? []).filter(row => evidence.tool_id !== "assistant.search.sources" || row.tool_id !== "assistant.search.sources");
   // The complete envelope is returned to the tool caller. Reply guards only
   // need these fixed-size proof fields, never arbitrary remote coverage trees.
   if (!rows.some((row) => row.run_id === evidence.run_id)) rows.push({
@@ -270,6 +271,7 @@ function rememberEvidence(key, evidence) {
     turn_id: evidence.turn_id, ok: evidence.ok, postcondition_verified: evidence.postcondition_verified,
     allowed_claims: evidence.allowed_claims,
     complete: evidence.complete, calendar_day: evidence.calendar_day, error: evidence.error,
+    source_search: evidence.source_search,
   });
   evidenceByRun.set(key, rows.slice(-32));
 }
@@ -317,6 +319,8 @@ async function executeBoundOperation(toolName, toolContext, toolCallId, rawParam
     ? rawParams.__approval_run_id
     : "";
   const currentRun = approvalRunId || runKey(toolContext, toolCallId);
+  const searchBlock = sourceSearchBlock(routeByRun.get(currentRun),operation,args);
+  if (searchBlock) return stoppedOperation(operation,currentRun,toolCallId,searchBlock);
   if (signal?.aborted) return stoppedOperation(operation, currentRun, toolCallId, "tool-aborted");
   const retained = runRetention.canAuthorize(currentRun);
   if (!retained && operation.mode === "read") {
@@ -572,6 +576,10 @@ function buildRoutingContext(route, obligation, confirmation = null) {
     `Route: ${JSON.stringify(route)}`,
     `ACTION_OBLIGATION_V1: ${JSON.stringify(obligation)}`,
   ];
+  if (route.search_plan) lines.push(
+    `SOURCE_SEARCH_PLAN_V1: ${JSON.stringify(route.search_plan)}`,
+    "Fuehre assistant.search.sources mit arguments.query (konkrete Suchbegriffe aus dem Auftrag) und arguments.sources (exakt die kommagetrennten Quellen des Plans) aus. Keine ausgesparten Quellen lesen. Bei unklarem Suchbegriff exakt fragen: Wonach soll ich suchen? Bitte nenne Reiseziel, Flugnummer oder einen Suchbegriff. Der gemeinsame Suchpfad prueft jede Quelle separat; keine zusaetzlichen Kalendernachweise fuer Mail-Treffer verlangen. Antworte mit dem belegten answer-Feld des Ergebnisses; Ausfaelle und Indexgrenzen beibehalten. Keine Schreibaktion.",
+  );
   if (confirmation) {
     lines.push(
       `CONFIRMED_ACTION_V1: ${JSON.stringify({ operation: confirmation.operation, arguments: confirmation.arguments })}`,
@@ -761,6 +769,8 @@ export default definePluginEntry({
       } catch (error) {
         return { block: true, blockReason: String(error?.message ?? error) };
       }
+      const searchBlock = sourceSearchBlock(routeByRun.get(approvalRunId),operation,event.params?.arguments ?? {});
+      if (searchBlock) return {block:true,blockReason:searchBlock};
       const readBlock = readRequestWriteBlock(operation, promptByRun.get(approvalRunId) ?? "");
       if (readBlock) return { block: true, blockReason: readBlock };
       try {
@@ -969,6 +979,7 @@ export default definePluginEntry({
       if (talkControlByRun.has(key) || pendingTalkForRun(key).length) return undefined;
       const route = routeByRun.get(key);
       if (!route?.resolved) return undefined;
+      if (route.search_plan && sourceSearchAnswer(route,evidenceByRun.get(key) ?? [])!==null) return undefined;
       if (route.routes.length === 1 && route.routes[0].id === 'mail-dry-run' &&
           dryRunStatusAnswer(contract, evidenceByRun.get(key) ?? [])) return undefined;
       const evidenceVerdict = guardAnswer(contract, route, event.lastAssistantMessage, evidenceByRun.get(key) ?? []);
@@ -987,7 +998,9 @@ export default definePluginEntry({
       if (issues.length === 0 || retryByRun.has(key)) return undefined;
       retryByRun.add(key);
       metrics.guard_revisions += 1;
-      const instruction = route.calendar_day_request === "today" && !obligationByRun.get(key)
+      const instruction = route.search_plan
+        ? `Fuehre den read-only Suchplan mit assistant.search.sources aus: sources=${route.search_plan.sources.join(',')}. Nutze konkrete Suchbegriffe des Nutzerauftrags. Antworte danach mit dem belegten answer-Feld, einschliesslich aller Quellenfehler. Keine Schreibaktion.`
+        : route.calendar_day_request === "today" && !obligationByRun.get(key)
         ? "Nutze nextcloud.calendar.today ohne Ressourceneinschraenkung, sofern noch kein aktueller Tagesbefund vorliegt. Bei vollstaendig belegtem leerem Tag antworte exakt: Heute hast du keine Termine. Bei Fehler oder Teilbefund nenne vorhandene Termine und die konkrete Einschraenkung; behaupte keinen leeren Tag."
         : "Fuehre jetzt ausschliesslich den naechsten registrierten Werkzeugschritt der ACTION_OBLIGATION_V1 aus oder berichte den bereits belegten typisierten Blocker. Kein Zukunftsversprechen und keine Meta-Ankuendigung.";
       const reason = `${instruction} Probleme: ${issues.join(", ")}. Revision: ${runRetention.generation(key)}`;
@@ -1045,6 +1058,10 @@ export default definePluginEntry({
       }
       const route = routeByRun.get(key);
       if (!route?.resolved || typeof event.payload?.text !== "string") return undefined;
+      if (route.search_plan) {
+        const answer=sourceSearchAnswer(route,evidenceByRun.get(key) ?? []);
+        if (answer!==null) return {payload:{...event.payload,text:answer},reason:'personal-assistant-source-search-report'};
+      }
       if (route.routes.length === 1 && route.routes[0].id === 'mail-dry-run') {
         const text = dryRunStatusAnswer(contract, evidenceByRun.get(key) ?? []);
         if (text && text !== event.payload.text) {

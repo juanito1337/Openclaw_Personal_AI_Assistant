@@ -324,6 +324,7 @@ def _interactive_topic(args: argparse.Namespace) -> str:
         "portfolio": "portfolio",
         "nextcloud": "knowledge",
         "search": "knowledge",
+        "search-sources": "knowledge",
         "index": "knowledge",
         "calendar": "planning",
         "tasks": "planning",

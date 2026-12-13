@@ -34,6 +34,7 @@ HANDLERS = {
     "portfolio": portfolio.handle,
     "resources": core.handle,
     "search": core.handle,
+    "search-sources": core.handle,
     "security": security.handle,
     "tasks": tasks.handle,
     "settings": core.handle,

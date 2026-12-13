@@ -4,9 +4,9 @@
   "plugin_id": "personal-assistant-tools",
   "plugin_path": "/opt/openclaw-plugins/personal-assistant-tools",
   "product_version": "3.4.0-r29.0.6",
-  "catalog_sha256": "09d6233bdf55dd239253101f77eb96b61c1abd9e7bc2f15cfea3a5bf9cb05af1",
-  "catalog_tool_count": 177,
-  "supported_operation_count": 176,
+  "catalog_sha256": "c376c51a0bf54fe86eb835abb3a8ef5096e8b68f07d2803b7035bde228b42b4b",
+  "catalog_tool_count": 178,
+  "supported_operation_count": 177,
   "excluded_operation_count": 1,
   "operations": [
     {
@@ -329,6 +329,68 @@
         "positive-evidence",
         "tool-error",
         "conditional-negative"
+      ],
+      "error_codes": [
+        "configuration-error",
+        "operation-failed"
+      ]
+    },
+    {
+      "tool_id": "assistant.search.sources",
+      "domain": "runtime",
+      "description": "Quellengebundene read-only Suche in Mail, Kalender und/oder Nextcloud-Dateiindex. sources als kommagetrennte Auswahl mail,calendar,nextcloud exakt nach Nutzerauftrag; query mit konkretem Thema/Ziel. Unabhängige Quellenfehler, Herkunft und mögliche Widersprüche bleiben sichtbar. answer ist der belegte Antworttext; keine Schreibaktion und keine globale Abwesenheit aus Teilbefunden.",
+      "mode": "read",
+      "writes_external_data": false,
+      "approval": "none",
+      "approval_policy": {
+        "risk_level": 0,
+        "risk_class": "read-only",
+        "authorization": "none",
+        "explicit_request_satisfies": true,
+        "simple_confirmation_satisfies": false,
+        "native_dialog_required": false
+      },
+      "availability": "always",
+      "command": "./scripts/assistant.sh search-sources --query \"<query>\" --sources \"<sources>\"",
+      "argument_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          },
+          "sources": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "query",
+          "sources"
+        ],
+        "additionalProperties": false
+      },
+      "parameter_bindings": [
+        {
+          "placeholder": "query",
+          "parameter": "query",
+          "required": true
+        },
+        {
+          "placeholder": "sources",
+          "parameter": "sources",
+          "required": true
+        }
+      ],
+      "stdin_parameter": null,
+      "supported": true,
+      "exclusion_reason": "",
+      "allowed_claims": [
+        "tool-status",
+        "positive-evidence",
+        "tool-error"
       ],
       "error_codes": [
         "configuration-error",
@@ -8864,6 +8926,7 @@
               "assistant.version.history",
               "assistant.version.since",
               "assistant.search",
+              "assistant.search.sources",
               "assistant.resources.status",
               "assistant.resources.calendar-migration-preview",
               "assistant.monitor.status",
@@ -8893,10 +8956,15 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 20000
+              },
+              "sources": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
               }
             },
             "additionalProperties": false,
-            "description": "Argumente der gewaehlten Operation. Pflichtfelder nie weglassen. Signaturen: assistant.agent-tools.status: keine; assistant.status: keine; assistant.talk.status: keine; assistant.talk.doctor: keine; assistant.version: keine; assistant.version.history: keine; assistant.version.since: since; assistant.search: query; assistant.resources.status: keine; assistant.resources.calendar-migration-preview: keine; assistant.monitor.status: keine; assistant.jobs.status: keine; assistant.scheduler.status: keine; assistant.scheduler.doctor: keine; assistant.scheduler.activity: keine; assistant.jobs.alerts: keine; assistant.ollama.status: keine; assistant.ollama.check: keine; assistant.ollama.queue: keine; assistant.performance.mail: keine; assistant.performance.runtime: keine; assistant.monitor.history: keine"
+            "description": "Argumente der gewaehlten Operation. Pflichtfelder nie weglassen. Signaturen: assistant.agent-tools.status: keine; assistant.status: keine; assistant.talk.status: keine; assistant.talk.doctor: keine; assistant.version: keine; assistant.version.history: keine; assistant.version.since: since; assistant.search: query; assistant.search.sources: query, sources; assistant.resources.status: keine; assistant.resources.calendar-migration-preview: keine; assistant.monitor.status: keine; assistant.jobs.status: keine; assistant.scheduler.status: keine; assistant.scheduler.doctor: keine; assistant.scheduler.activity: keine; assistant.jobs.alerts: keine; assistant.ollama.status: keine; assistant.ollama.check: keine; assistant.ollama.queue: keine; assistant.performance.mail: keine; assistant.performance.runtime: keine; assistant.monitor.history: keine"
           }
         },
         "required": [
@@ -8914,6 +8982,7 @@
         "assistant.version.history",
         "assistant.version.since",
         "assistant.search",
+        "assistant.search.sources",
         "assistant.resources.status",
         "assistant.resources.calendar-migration-preview",
         "assistant.monitor.status",
@@ -10632,6 +10701,21 @@
       ]
     }
   ],
+  "source_search": {
+    "topic": "\\b(?:flug\\w*|flueg\\w*|flüg\\w*|flights?|vuelos?|reise\\w*|travel|buchung\\w*|booking\\w*)\\b",
+    "explanation": "^(?:was (?:ist|sind|bedeutet)|wie (?:kann (?:ich|man)|funktioniert)|what (?:is|are|does)|how (?:do|does|can)|explain|erklär|erklaer)\\b",
+    "request": "\\b(?:such\\w*|schau\\w*|find\\w*|search\\w*|busca\\w*|prüf\\w*|pruef\\w*)\\b",
+    "sources": {
+      "mail": "\\b(?:e-?mails?|mails?|postfach|nachrichten|correos?)\\b",
+      "calendar": "\\b(?:kalender\\w*|calendars?|calendario\\w*)\\b",
+      "nextcloud": "\\b(?:nextcloud|dateien|datei|files?|documents?|dokumente\\w*)\\b"
+    },
+    "negative_prefix": "\\b(?:nicht|ohne|not|without|exclude|excluding|sin)(?:\\s+(?:in|im|den|denn|dem|die|der|das|the|my|meinen|meinem|meine)){0,3}\\s*$",
+    "only_prefix": "\\b(?:nur|ausschließlich|ausschliesslich|only|solo)(?:\\s+(?:in|im|den|dem|die|der|das|the|my|meinen|meinem|meine)){0,3}\\s*$",
+    "only_suffix": "^\\s+only\\b",
+    "source_join": "^\\s*(?:(?:,|und|oder|and|or|y|o)\\s*(?:in|im|den|dem|the)?\\s*)+$",
+    "clarification": "Wonach soll ich suchen? Bitte nenne Reiseziel, Flugnummer oder einen Suchbegriff."
+  },
   "claim_patterns": {
     "negative": [
       "\\bkeine(?:n|r|s)?\\b.*\\b(?:mail|nachricht|datei|aufgabe|kontakt|treffer)",

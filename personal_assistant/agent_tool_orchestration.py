@@ -540,6 +540,10 @@ def route_intent(prompt: str) -> dict[str, Any]:
             continue
         if any(re.search(pattern, candidate, flags=re.IGNORECASE) for pattern in definition["patterns"]):
             routes.append({key: value for key, value in definition.items() if key not in {"patterns"}})
+    from .source_search_plan import CONTRACT
+
+    if re.search(CONTRACT["topic"], normalized) and re.search(CONTRACT["explanation"], normalized):
+        routes = [item for item in routes if item["domain"] != "calendar"]
     routes = routes[:MAX_ROUTED_DOMAINS]
     result: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
@@ -548,6 +552,20 @@ def route_intent(prompt: str) -> dict[str, Any]:
         "read_only_prefetch_only": True,
         "external_write_authorized": False,
     }
+    from .source_search_plan import source_search_plan
+
+    plan = source_search_plan(
+        prompt, write_intent=dry_run or classify_action_intent(prompt, result) in {"execute", "preview"}
+    )
+    if plan is not None:
+        result["search_plan"] = plan
+        result["resolved"] = True
+        result["routes"] = [{"id": "source-search", "domain": "runtime",
+                             "tool": _DOMAIN_TOOL_NAMES["runtime"]["read"],
+                             "operations": ["assistant.search.sources"],
+                             "claim_classes": ["source-search-report"]}]
+        result["calendar_day_request"] = None
+        return result
     result["calendar_day_request"] = (
         "today" if any(item["domain"] == "calendar" for item in routes)
         and re.search(r"\b(?:heute|today|hoy)\b", normalized)
@@ -627,6 +645,22 @@ def guard_claims(
 ) -> dict[str, Any]:
     routes = list(route.get("routes") or [])
     evidence_rows = list(evidence)
+    if plan := route.get("search_plan"):
+        latest = next((row for row in reversed(evidence_rows)
+                       if row.get("tool_id") == "assistant.search.sources"), {})
+        proof = latest.get("source_search") or {}
+        expected = proof.get("answer") if (latest.get("ok") is True
+                   and proof.get("sources") == plan.get("sources")) else None
+        if not plan.get("sources"):
+            expected = "Keine Suchquelle ausgewählt. Bitte nenne Mail, Kalender oder Nextcloud-Dateien."
+        from .source_search_plan import CONTRACT
+
+        if answer.strip() == CONTRACT["clarification"]:
+            expected = CONTRACT["clarification"]
+        search_issues = (["source-search-evidence-required"] if expected is None else
+                  [] if answer.strip() == expected.strip() else ["source-search-report-mismatch"])
+        return {"ok": not search_issues, "issues": search_issues,
+                "claims": ["source-search-report"], "fail_closed": True}
     issues: list[str] = []
     for item in routes:
         domain = str(item.get("domain") or "")
@@ -872,6 +906,8 @@ def build_native_tool_contract() -> dict[str, Any]:
                 }
             )
     release = json.loads(release_path().read_text(encoding="utf-8"))
+    from .source_search_plan import CONTRACT as source_search_contract
+
     catalog_payload = json.dumps(operations, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return {
         "schema_version": SCHEMA_VERSION,
@@ -886,6 +922,7 @@ def build_native_tool_contract() -> dict[str, Any]:
         "operations": operations,
         "native_tools": groups,
         "routes": _route_definitions(),
+        "source_search": source_search_contract,
         "claim_patterns": {key: list(value) for key, value in _claim_patterns().items()},
         "calendar_diagnostic_patterns": list(_CALENDAR_DIAGNOSTICS),
         "calendar_scope_exclusions": _CALENDAR_SCOPE_EXCLUSIONS,

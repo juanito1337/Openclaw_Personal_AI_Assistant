@@ -44,6 +44,12 @@ def add_commands(sub: Any) -> None:
     search.add_argument("--source-type", default="")
     search.add_argument("--resource", default="")
 
+    sources = sub.add_parser(
+        "search-sources", help="Mail, Kalender und Dateiindex quellengebunden durchsuchen"
+    )
+    sources.add_argument("--query", required=True)
+    sources.add_argument("--sources", required=True, help="Kommagetrennt: mail,calendar,nextcloud")
+
     actions = sub.add_parser("actions", help="ActionPlan/Outbox verwalten")
     act_sub = actions.add_subparsers(dest="actions_command", required=True)
     act_list = act_sub.add_parser("list")

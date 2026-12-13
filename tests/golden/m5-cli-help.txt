@@ -1,11 +1,11 @@
 usage: __main__.py [-h] [--config CONFIG] [--verbose]
-                   {setup,agent-tools,doctor,status,capabilities,talk,version,monitor,scheduler,jobs,ollama,performance,portfolio,invoices,security,tools,mail,nextcloud,calendar,tasks,contacts,deck,orders,resources,index,search,actions,settings}
+                   {setup,agent-tools,doctor,status,capabilities,talk,version,monitor,scheduler,jobs,ollama,performance,portfolio,invoices,security,tools,mail,nextcloud,calendar,tasks,contacts,deck,orders,resources,index,search,search-sources,actions,settings}
                    ...
 
 Lokale Personal-Assistant-Plattform
 
 positional arguments:
-  {setup,agent-tools,doctor,status,capabilities,talk,version,monitor,scheduler,jobs,ollama,performance,portfolio,invoices,security,tools,mail,nextcloud,calendar,tasks,contacts,deck,orders,resources,index,search,actions,settings}
+  {setup,agent-tools,doctor,status,capabilities,talk,version,monitor,scheduler,jobs,ollama,performance,portfolio,invoices,security,tools,mail,nextcloud,calendar,tasks,contacts,deck,orders,resources,index,search,search-sources,actions,settings}
     setup               Zentrale Einrichtung
     agent-tools         Native Agentenwerkzeuge, Routing und Evidenzvertrag
                         pruefen
@@ -37,6 +37,8 @@ positional arguments:
     resources           Dynamische Ressourcen verwalten
     index               Lokalen Wissensindex aktualisieren
     search              Schnelle lokale Hybrid-Grundsuche
+    search-sources      Mail, Kalender und Dateiindex quellengebunden
+                        durchsuchen
     actions             ActionPlan/Outbox verwalten
     settings            Kontrollierte, sichere Settings
 

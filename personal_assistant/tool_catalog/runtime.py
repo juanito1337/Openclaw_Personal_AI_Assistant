@@ -97,6 +97,15 @@ TOOLS: tuple[ToolDefinition, ...] = (
         test_anchor="tests/test_m5_tool_contract.py",
     ),
     define(
+        id="assistant.search.sources",
+        domain="runtime",
+        description="Quellengebundene read-only Suche in Mail, Kalender und/oder Nextcloud-Dateiindex. sources als kommagetrennte Auswahl mail,calendar,nextcloud exakt nach Nutzerauftrag; query mit konkretem Thema/Ziel. Unabhängige Quellenfehler, Herkunft und mögliche Widersprüche bleiben sichtbar. answer ist der belegte Antworttext; keine Schreibaktion und keine globale Abwesenheit aus Teilbefunden.",
+        command='./scripts/assistant.sh search-sources --query "<query>" --sources "<sources>"',
+        mode="read", writes_external_data=False, approval="none", availability="always",
+        documentation_anchor="skills/personal-assistant/references/mail.md",
+        test_anchor="tests/test_multi_source_search.py",
+    ),
+    define(
         id="assistant.search",
         domain="runtime",
         description="E-Mails, Nextcloud-Dateien, Kontakte und Kalender lokal durchsuchen",

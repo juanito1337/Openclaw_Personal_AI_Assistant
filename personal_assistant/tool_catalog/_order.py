@@ -10,6 +10,7 @@ TOOL_ORDER: tuple[str, ...] = (
     "assistant.version.history",
     "assistant.version.since",
     "assistant.search",
+    "assistant.search.sources",
     "assistant.setup.standard-operations",
     "assistant.resources.status",
     "assistant.resources.calendar-migration-preview",

@@ -64,6 +64,14 @@
     "approval": "none"
   },
   {
+    "id": "assistant.search.sources",
+    "description": "Quellengebundene read-only Suche in Mail, Kalender und/oder Nextcloud-Dateiindex. sources als kommagetrennte Auswahl mail,calendar,nextcloud exakt nach Nutzerauftrag; query mit konkretem Thema/Ziel. Unabhängige Quellenfehler, Herkunft und mögliche Widersprüche bleiben sichtbar. answer ist der belegte Antworttext; keine Schreibaktion und keine globale Abwesenheit aus Teilbefunden.",
+    "command": "./scripts/assistant.sh search-sources --query \"<query>\" --sources \"<sources>\"",
+    "mode": "read",
+    "writes_external_data": false,
+    "approval": "none"
+  },
+  {
     "id": "assistant.setup.standard-operations",
     "description": "Standardprofil einer eingeschraenkten oder unvollstaendig migrierten Instanz pruefen und fuer bestaetigte Ressourcen lokal aktivieren",
     "command": "./scripts/assistant.sh setup standard-operations --yes",

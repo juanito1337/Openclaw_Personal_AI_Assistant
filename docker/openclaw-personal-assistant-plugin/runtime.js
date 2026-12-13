@@ -1,3 +1,4 @@
+import { sourceSearchPlan, sourceSearchProof, sourceSearchAnswer } from "./source-search.js";
 import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -304,7 +305,7 @@ export async function readNativeAccess(run = spawnJson) {
 }
 
 const INDIRECT_ACCESS = new Set([
-  "assistant.status", "assistant.search", "assistant.setup.standard-operations",
+  "assistant.status", "assistant.search", "assistant.search.sources", "assistant.setup.standard-operations",
   "assistant.jobs.check", "assistant.jobs.on", "assistant.jobs.restart",
   "assistant.monitor.status", "assistant.monitor.record",
   "portfolio.import.csv.nextcloud", "portfolio.import.csv.nextcloud.confirm",
@@ -599,6 +600,7 @@ export function makeEvidence(operation, result, payload, turnId, toolCallId) {
     postcondition_verified: postcondition,
     allowed_claims: allowedClaims,
     ...(calendarDay ? {calendar_day: calendarDay} : {}),
+    ...(sourceSearchProof(operation, result, payload) ? { source_search: sourceSearchProof(operation, result, payload) } : {}),
     next_actions: [],
   };
 }
@@ -607,7 +609,7 @@ export function routePrompt(contract, prompt) {
   const normalized = String(prompt ?? "").normalize("NFKC").toLocaleLowerCase("de-DE");
   const dryRun = new RegExp(contract.mail_dry_run_status.pattern, "iu").test(normalized) &&
     !new RegExp(contract.mail_dry_run_status.discovery_pattern, "iu").test(normalized);
-  const routes = [];
+  let routes = [];
   for (const route of contract.routes ?? []) {
     if (route.id === "mail-dry-run" && !dryRun) continue;
     const candidate = route.id === "mail-search" && dryRun
@@ -620,6 +622,10 @@ export function routePrompt(contract, prompt) {
     }
     if (routes.length >= Number(contract.limits?.max_routed_domains ?? 3)) break;
   }
+  if (contract.source_search && new RegExp(contract.source_search.topic,'iu').test(normalized) &&
+      new RegExp(contract.source_search.explanation,'iu').test(normalized)) {
+    routes=routes.filter(item=>item.domain!=='calendar');
+  }
   const result = {
     schema_version: contract.schema_version,
     resolved: routes.length > 0,
@@ -627,6 +633,15 @@ export function routePrompt(contract, prompt) {
     read_only_prefetch_only: true,
     external_write_authorized: false,
   };
+  const plan = sourceSearchPlan(contract,prompt,dryRun || ['execute','preview'].includes(classifyActionIntent(contract,prompt,result)));
+  if (plan) {
+    result.search_plan=plan;
+    result.resolved=true;
+    result.routes=[{id:'source-search',domain:'runtime',tool:'personal_assistant_runtime_read',
+      operations:['assistant.search.sources'],claim_classes:['source-search-report']}];
+    result.calendar_day_request=null;
+    return result;
+  }
   result.calendar_day_request = routes.some((item) => item.domain === 'calendar') &&
     /\b(?:heute|today|hoy)\b/iu.test(normalized) &&
     !new RegExp(contract.calendar_scope_exclusions, 'iu').test(normalized) &&
@@ -938,6 +953,12 @@ function classifyClaims(contract, answer) {
 }
 
 export function guardAnswer(contract, route, answer, evidence) {
+  if (route?.search_plan) {
+    const expected=answer.trim()===contract.source_search.clarification
+      ? contract.source_search.clarification : sourceSearchAnswer(route,evidence);
+    const issues=expected===null ? ['source-search-evidence-required'] : answer.trim()===expected.trim() ? [] : ['source-search-report-mismatch'];
+    return {ok:issues.length===0,issues,claims:['source-search-report'],fail_closed:true};
+  }
   const issues = [];
   for (const item of route?.routes ?? []) {
     const matching = evidence.filter(

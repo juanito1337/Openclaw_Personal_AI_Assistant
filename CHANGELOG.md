@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Persönliche Flug-/Reisesuchen verwenden einen gemeinsamen, quellengebundenen
+  Suchpfad für Mail, Kalender und den freigegebenen Nextcloud-Dateiindex.
+  Explizite Quellenauswahl und Ausschlüsse werden durchgesetzt. Teilfehler
+  bleiben sichtbar, ohne Treffer anderer Quellen zu unterdrücken. Antworten
+  behalten Herkunft und mögliche Zeitwidersprüche; unvollständige Quellen
+  erlauben keine Abwesenheitsbehauptung. Allgemeine Erklärfragen lösen keine
+  solche private Suche aus. Keine Änderung der Schreibfreigaben oder des
+  separaten Turn-Kontext-Lebenszyklus.
+
 - Der Nextcloud-Setup-Reiter Rechnungen zeigt gelernte Datumsvorlagen mit Status,
   Prüfbeispielen und verständlichen Sperrgründen. Archivgebundene Übersicht mit
   Statusfilter, Seiten und Aktualisierung; fehlende oder veraltete Daten bleiben
