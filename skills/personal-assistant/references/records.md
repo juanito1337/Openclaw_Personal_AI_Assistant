@@ -15,6 +15,20 @@ unverifiable quotes, conflicting invoice dates and excluded date roles remain re
 Only whitespace normalization is permitted for evidence; no invented document values.
 The model never selects filesystem paths.
 
+Before another model call, validated date-layout templates may resolve an uncertain
+date. Templates are bound to the current archive, document-backed supplier and unique
+tax identifier, native/OCR source and header structure. Only productive, scanned
+ingestion records examples; diagnostics and dry runs consume templates read-only.
+Activation requires successful replay of every retained example and at least two
+independent PDF hashes with different verified dates. A contradictory example blocks
+the rule permanently; template-derived dates never train themselves. Changed layouts
+or uncertain identity fall back to ordinary extraction. Only dates are learned, not
+amounts or invoice numbers. The model generates no executable rules or file paths.
+Mail schema 7 stores bounded hashed patterns and date observations (no PDF/OCR text);
+installer backup and staged migration are required before productive activation.
+Per-extraction evidence exposes layout status and rule ID. This is recognition
+provenance, not proof of upload, register completion or worker health.
+
 A confirmed invoice date controls YYYY/MM independently of the overall review status.
 Only an uncertain invoice date routes to Pruefen/YYYY/MM using the incoming date.
 The CSV preserves Status=Prüfen for incomplete metadata and adds Offene Felder and

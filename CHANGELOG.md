@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Invoice dates can reuse archive/issuer/layout-scoped templates learned from
+  document-grounded model results. Two independent verified dates and a complete
+  retained-example replay are required before activation; counterexamples block
+  the rule. Dry runs and diagnostics never train. Additive mail schema 7 stores
+  bounded hashes/date observations without document text. Repeated invoice headers
+  and abbreviated month dates such as 03-Aug-2026 now retain valid date evidence.
+
 - Invoice filing now uses a verified invoice date independently of completeness. A date-only Ollama prompt resolves uncertain dates; CSV review columns preserve open fields and diagnostics without blocking dated filing. Legacy register headers remain compatible.
 
 - Unklare Rechnungen erhalten nach PDF-Text und OCR eine begrenzte Zweitpruefung

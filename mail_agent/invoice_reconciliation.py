@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
+from contextlib import closing
 
 
 def _digest(value):
@@ -233,8 +234,10 @@ def inspect_archive_pdf(assistant, path, *, expected_sha256=None):
 
     from .config import load_config
     from .invoice_extract import InvoiceExtractor
+    from .invoice_layouts import DateLayoutLearner
     from .invoice_migration import extraction_evidence
     from .invoice_reprocess import message_from_record
+    from .storage import Storage
 
     snapshot = assistant.registry.access_snapshot
     archive = require_archive(snapshot, path=path, allow_paused=True)
@@ -267,10 +270,13 @@ def inspect_archive_pdf(assistant, path, *, expected_sha256=None):
     )
     if not scan.clean:
         raise PermissionError("antivirus-gate-blocked")
-    metadata = InvoiceExtractor(config, ollama_config=mail_config.ollama).extract(
-        data, message_from_record({}), filename=path.rpartition("/")[2],
-        scanner_identity=scan.scanner_identity,
-    )
+    with closing(Storage(mail_config.runtime.database, read_only=True)) as storage:
+        metadata = InvoiceExtractor(
+            config, ollama_config=mail_config.ollama, layout_learner=DateLayoutLearner(storage),
+        ).extract(
+            data, message_from_record({}), filename=path.rpartition("/")[2],
+            scanner_identity=scan.scanner_identity,
+        )
     names = ("invoice_date", "invoice_number", "supplier", "category", "gross_amount",
              "net_amount", "tax_amount", "currency", "due_date")
     with admit_projection(snapshot):

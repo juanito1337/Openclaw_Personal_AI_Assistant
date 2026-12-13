@@ -192,6 +192,8 @@ def extraction_evidence(metadata: InvoiceMetadata) -> dict[str, object]:
         "review_reasons": sorted(set(metadata.review_reasons)),
         "date_roles": _date_roles(metadata),
         "field_provenance": _field_provenance(metadata),
+        "layout": {"status": metadata.technical.layout_status,
+                   "rule_id": metadata.technical.layout_rule_id, "version": "date-layout-v1"},
         "model": {
             "attempted": metadata.technical.model_attempted,
             "status": metadata.technical.model_status,

@@ -23,6 +23,7 @@ from .invoice_extract import (
     InvoiceMetadata,
     amount_to_cents,
 )
+from .invoice_layouts import DateLayoutLearner
 from .invoice_register import InvoiceRegister
 from .models import Classification, OperationResult, ParsedMessage
 from .storage import Storage
@@ -93,7 +94,10 @@ class InvoiceManager:
         self.antivirus = antivirus
         self.dry_run = dry_run
         self.log = logging.getLogger(__name__)
-        self.extractor = InvoiceExtractor(config.invoices, ollama_config=config.ollama)
+        self.extractor = InvoiceExtractor(
+            config.invoices, ollama_config=config.ollama,
+            layout_learner=DateLayoutLearner(storage, writable=not dry_run),
+        )
         self.register = InvoiceRegister(storage, config.invoices)
 
     @staticmethod

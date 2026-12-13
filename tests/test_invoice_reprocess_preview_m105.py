@@ -314,7 +314,7 @@ class InvoiceReprocessPreviewM105Tests(unittest.TestCase):
             patch("mail_agent.cli.ReadOnlyInvoicePdfReader", return_value=Reader()),
             patch("mail_agent.cli.HostAntivirus", Antivirus),
             patch("mail_agent.cli.InvoiceExtractor.extract", side_effect=extracted),
-            patch("mail_agent.cli.Storage", side_effect=AssertionError("Storage write path opened")),
+            patch.object(Storage, "_migrate", side_effect=AssertionError("Storage write path opened")),
             patch("mail_agent.cli._sync_invoice_register") as register_sync,
             redirect_stdout(StringIO()),
         ):

@@ -21,7 +21,7 @@ from .utils import (
     subject_patterns,
 )
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 FINAL_STATUSES = {
@@ -105,6 +105,16 @@ class Storage:
             )
         self.connection.executescript(
             """
+            CREATE TABLE IF NOT EXISTS invoice_layout_samples (
+                archive_id TEXT NOT NULL, scope TEXT NOT NULL, document_hash TEXT NOT NULL,
+                expected_date TEXT NOT NULL, features_json TEXT NOT NULL, origin TEXT NOT NULL,
+                PRIMARY KEY (archive_id, scope, document_hash)
+            );
+            CREATE TABLE IF NOT EXISTS invoice_layout_rules (
+                archive_id TEXT NOT NULL, scope TEXT NOT NULL, rule_id TEXT NOT NULL,
+                anchor TEXT NOT NULL, status TEXT NOT NULL, validation_count INTEGER NOT NULL,
+                reason TEXT NOT NULL, PRIMARY KEY (archive_id, rule_id)
+            );
             CREATE TABLE IF NOT EXISTS messages (
                 stable_key TEXT PRIMARY KEY,
                 message_id TEXT,

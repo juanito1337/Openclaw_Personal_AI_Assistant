@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import http.client
 import json
 import os
@@ -17,6 +18,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 
 from .config import InvoiceConfig, OllamaConfig
+from .invoice_layouts import DateLayoutLearner, layout_features
 from .invoice_model_review import (
     DATE_PROMPT_VERSION,
     FIELDS,
@@ -26,12 +28,12 @@ from .invoice_model_review import (
 )
 from .models import ParsedMessage
 
-INVOICE_EXTRACTOR_VERSION = "m10.4"
-INVOICE_RULESET_VERSION = "2026-08-16.1"
+INVOICE_EXTRACTOR_VERSION = "m10.4-layout-v1"
+INVOICE_RULESET_VERSION = "2026-12-13.1"
 
 _DATE_TOKEN = re.compile(
     r"(?<!\d)(\d{1,2}[.\-/]\d{1,2}[.\-/](?:\d{2}|\d{4})|\d{4}-\d{1,2}-\d{1,2}"
-    r"|\d{1,2}\.?\s+[A-Za-zäÄ]+\s+\d{4})(?!\d)"
+    r"|\d{1,2}\.?(?:\s+|-)[A-Za-zäÄ]+(?:\s+|-)\d{4})(?!\d)"
 )
 _AMOUNT_TOKEN = re.compile(
     r"""
@@ -364,6 +366,8 @@ class ExtractionTechnicalMetadata:
     model_prompt_version: str = ""
     model_input_truncated: bool = False
     model_duration_ms: float = 0.0
+    layout_status: str = "not-configured"
+    layout_rule_id: str = ""
     native_engine: str = ""
     ocr_engine: str = ""
     ocr_languages: list[str] = field(default_factory=list)
@@ -438,8 +442,11 @@ def _parse_date(value: str) -> date | None:
         "march": 3, "april": 4, "mai": 5, "may": 5, "juni": 6, "june": 6,
         "juli": 7, "july": 7, "august": 8, "september": 9, "oktober": 10,
         "october": 10, "november": 11, "dezember": 12, "december": 12,
+        "jan": 1, "feb": 2, "mar": 3, "mrz": 3, "apr": 4, "jun": 6,
+        "jul": 7, "aug": 8, "sep": 9, "sept": 9, "oct": 10, "okt": 10,
+        "nov": 11, "dec": 12, "dez": 12,
     }
-    match = re.fullmatch(r"(\d{1,2})\.?\s+([A-Za-zäÄ]+)\s+(\d{4})", raw)
+    match = re.fullmatch(r"(\d{1,2})\.?(?:\s+|-)([A-Za-zäÄ]+)(?:\s+|-)(\d{4})", raw)
     if match and match[2].casefold() in months and 1970 <= int(match[3]) <= 2100:
         try:
             return date(int(match[3]), months[match[2].casefold()], int(match[1]))
@@ -1746,9 +1753,11 @@ def _choose(
 
 
 class InvoiceExtractor:
-    def __init__(self, config: InvoiceConfig, *, ollama_config: OllamaConfig | None = None) -> None:
+    def __init__(self, config: InvoiceConfig, *, ollama_config: OllamaConfig | None = None,
+                 layout_learner: DateLayoutLearner | None = None) -> None:
         self.config = config
         self.ollama_config = ollama_config
+        self.layout_learner = layout_learner
 
     def doctor(self) -> dict[str, object]:
         pdftotext = shutil.which("pdftotext") or ""
@@ -1868,12 +1877,68 @@ class InvoiceExtractor:
             selected = _choose(native, ocr, requested_fields=trigger_fields)
             if not selected.date_confirmed or selected.confidence < self.config.metadata_min_confidence:
                 selected.status = "review"
+            had_local_date = selected.date_confirmed
+            features = []
+            if self.layout_learner is not None:
+                selected.technical.layout_status = "unverified-input"
+                if scanner_identity:
+                    features = layout_features(
+                        {"native": native_text, "ocr": ocr_text},
+                        selected.supplier.value if selected.supplier.confidence >= .55 else "",
+                        date_pattern=_DATE_TOKEN, parse_date=_parse_date, date_role=_date_role,
+                    )
+                    selected.technical.layout_status = "unscoped" if not features else "no-active-template"
+                    if not selected.date_confirmed and not _date_conflict(selected):
+                        matches = [match for feature in features
+                                   if (match := self.layout_learner.match(feature)) is not None]
+                        if matches and len({match["date"] for match in matches}) == 1:
+                            match = matches[0]
+                            selected.invoice_date = FieldValue(match["date"], .90, match["evidence"])
+                            selected.field_candidates.append(FieldCandidate(
+                                field="invoice_date", role="invoice-date", raw_value=match["date"],
+                                normalized_value=match["date"], source="layout-" + match["source"],
+                                evidence_type="validated-layout-template", evidence=match["evidence"],
+                                confidence=.90))
+                            selected.technical.layout_status = "applied"
+                            selected.technical.layout_rule_id = match["rule_id"]
+                            selected.method += "+layout-date"
+                            selected = _finalize_metadata(selected)
             if not selected.date_confirmed and self.ollama_config is not None:
                 selected = review_invoice_date(selected, native_text=native_text, ocr_text=ocr_text,
                                           config=self.ollama_config)
                 if selected.confidence < self.config.metadata_min_confidence:
                     selected.status = "review"
+            if (self.layout_learner is not None and features and selected.date_confirmed
+                    and selected.technical.layout_status != "applied" and not _date_conflict(selected)):
+                origin = "native" if had_local_date else "model"
+                if had_local_date or selected.technical.model_status == "date-confirmed":
+                    for feature in features:
+                        anchor = ""
+                        if origin == "model":
+                            verified = [c for c in selected.field_candidates
+                                        if c.field == "invoice_date"
+                                        and c.source == "ollama-" + feature.source]
+                            if not verified:
+                                continue
+                            quote = _clean_line(selected.invoice_date.evidence).casefold()
+                            anchors = [c.anchor for c in feature.candidates
+                                       if c.value == selected.invoice_date.value
+                                       and quote in _clean_line(c.evidence).casefold()]
+                            if not anchors:
+                                continue
+                            anchor = anchors[0]
+                        selected.technical.layout_status = self.layout_learner.observe(
+                            feature, hashlib.sha256(data).hexdigest(), selected.invoice_date.value,
+                            origin=origin, anchor=anchor,
+                        )
             return selected
+
+
+def _date_conflict(metadata: InvoiceMetadata) -> bool:
+    return (any(c.field == "invoice_date" and c.excluded_reason.startswith("conflicting-")
+                for c in metadata.field_candidates)
+            or "fusion:invoice_date-conflict" in metadata.review_reasons)
+
 
 def _grounded_value(name: str, item: dict, sources: dict[str, str]) -> str:
     if not isinstance(item, dict) or set(item) != {"raw_value", "quote", "source"}:
@@ -1898,17 +1963,26 @@ def _grounded_value(name: str, item: dict, sources: dict[str, str]) -> str:
             end = document.find("\n", occurrence.end())
             line = document[begin:end if end >= 0 else len(document)]
             preceding = document[:begin].rstrip("\n").rsplit("\n", 1)[-1]
-            if line.strip() == raw and preceding and not re.search(r"\d", preceding):
+            if preceding and not _DATE_TOKEN.search(preceding) and (
+                line.strip() == raw or (not _date_role(line)[0] and _date_role(preceding)[0])
+            ):
                 line = preceding + "\n" + line
             contexts.add(line)
-        if name != "invoice_date" or len(contexts) != 1:
+        repeated_invoice_label = (
+            name == "invoice_date"
+            and (_date_role(quote)[0] == "invoice-date" or re.match(r"(?i)^datum\s+\d", quote))
+            and all(_date_role(context)[0] in {"", "invoice-date"} for context in contexts)
+        )
+        if name != "invoice_date" or (len(contexts) != 1 and not repeated_invoice_label):
             raise ValueError("ambiguous-source-quote")
     start = document.index(quote)
     line_start = document.rfind("\n", 0, start) + 1
     line_end = document.find("\n", start + len(quote))
     context = document[line_start : line_end if line_end >= 0 else len(document)]
     previous = document[:line_start].rstrip("\n").rsplit("\n", 1)[-1]
-    if context.strip() == raw and previous and not re.search(r"\d", previous):
+    if previous and not _DATE_TOKEN.search(previous) and (
+        context.strip() == raw or (not _date_role(context)[0] and _date_role(previous)[0])
+    ):
         context = previous + "\n" + context
     quote = context
     if name == "invoice_date":

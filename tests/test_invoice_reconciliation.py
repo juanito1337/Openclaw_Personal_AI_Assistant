@@ -227,7 +227,7 @@ def test_diagnostic_details_bound_values_and_entries(tmp_path):
     storage.close()
 
 
-def test_paused_archive_pdf_inspection_is_scanned_hash_bound_and_read_only(monkeypatch):
+def test_paused_archive_pdf_inspection_is_scanned_hash_bound_and_read_only(monkeypatch, tmp_path):
     import hashlib
     from types import SimpleNamespace
 
@@ -237,11 +237,14 @@ def test_paused_archive_pdf_inspection_is_scanned_hash_bound_and_read_only(monke
     from mail_agent.config import InvoiceConfig, OllamaConfig
     from mail_agent.invoice_extract import FieldValue, InvoiceMetadata
 
+    database = tmp_path / 'mail.sqlite3'
+    Storage(database).close()
     data = b'%PDF-1.7 synthetic invoice'
     calls = []
     monkeypatch.setattr(
         mail_agent.config, 'load_config',
-        lambda: SimpleNamespace(invoices=InvoiceConfig(), ollama=OllamaConfig()),
+        lambda: SimpleNamespace(invoices=InvoiceConfig(), ollama=OllamaConfig(),
+                                runtime=SimpleNamespace(database=database)),
     )
     def require(snapshot, **kwargs):
         calls.append(('require', kwargs))
@@ -256,6 +259,8 @@ def test_paused_archive_pdf_inspection_is_scanned_hash_bound_and_read_only(monke
         return SimpleNamespace(clean=True, scanner_identity='test-scanner')
     def extract(self, value, message, **kwargs):
         assert any(c[0] == 'scan' for c in calls)
+        assert self.layout_learner.writable is False
+        assert self.layout_learner.connection.execute('PRAGMA query_only').fetchone()[0] == 1
         return InvoiceMetadata(invoice_number=FieldValue('R-123', 0.99, 'Rechnung Nr. R-123'))
     monkeypatch.setattr('mail_agent.invoice_extract.InvoiceExtractor.extract', extract)
     assistant = SimpleNamespace(

@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import tempfile
+from contextlib import closing
 from dataclasses import asdict, replace
 from datetime import datetime
 from email.utils import parsedate_to_datetime
@@ -25,6 +26,7 @@ from .envfile import default_env_file, load_env_file
 from .imap_inventory import native_backend
 from .index_backend import backfill_backend, reconcile_backend
 from .invoice_extract import InvoiceExtractor, amount_to_cents
+from .invoice_layouts import DateLayoutLearner
 from .invoice_register import InvoiceRegister
 from .invoice_reprocess import ReadOnlyInvoicePdfReader, run_reprocess_preview
 from .invoice_reprocess_apply import run_reprocess_apply, validate_apply_identifiers
@@ -1021,7 +1023,11 @@ def _handle_invoice_reprocess(args: argparse.Namespace, config: Config) -> int:
     initial = _require_invoice_archive(invoice_tool)
     reader = ReadOnlyInvoicePdfReader()
     extractor = InvoiceExtractor(config.invoices, ollama_config=config.ollama)
-    with tempfile.TemporaryDirectory(prefix="openclaw-invoice-preview-") as temporary:
+    with (
+        closing(Storage(config.runtime.database, read_only=True)) as layout_storage,
+        tempfile.TemporaryDirectory(prefix="openclaw-invoice-preview-") as temporary,
+    ):
+        extractor.layout_learner = DateLayoutLearner(layout_storage)
         temp_root = Path(temporary)
         antivirus_settings = replace(
             tools.security.antivirus,
@@ -1084,7 +1090,11 @@ def _handle_invoice_reprocess_apply(args: argparse.Namespace, config: Config) ->
     initial = _require_invoice_archive(invoice_tool)
     reader = ReadOnlyInvoicePdfReader()
     extractor = InvoiceExtractor(config.invoices, ollama_config=config.ollama)
-    with tempfile.TemporaryDirectory(prefix="openclaw-invoice-apply-") as temporary:
+    with (
+        closing(Storage(config.runtime.database, read_only=True)) as layout_storage,
+        tempfile.TemporaryDirectory(prefix="openclaw-invoice-apply-") as temporary,
+    ):
+        extractor.layout_learner = DateLayoutLearner(layout_storage)
         temp_root = Path(temporary)
         antivirus_settings = replace(
             tools.security.antivirus,
@@ -1196,7 +1206,9 @@ def _handle_invoices(args: argparse.Namespace, config: Config) -> int:
         if args.invoices_command in {"status", "list", "review"}:
             storage.validate_invoice_read_schema()
         register = InvoiceRegister(storage, config.invoices)
-        extractor = InvoiceExtractor(config.invoices, ollama_config=config.ollama)
+        extractor = InvoiceExtractor(
+            config.invoices, ollama_config=config.ollama, layout_learner=DateLayoutLearner(storage),
+        )
         command = args.invoices_command
         if command == "status":
             tools = load_tool_settings()
