@@ -710,7 +710,13 @@ function allowedLevels(row) {
   return (row.supported_levels || []).filter(level => Object.hasOwn(levelLabels, level) && (measured || level === "off"));
 }
 function accessLevelLabel(row, level) {
-  const operations = row.server.operations;
+  const operations = row.server?.operations || [];
+  if (row.scope.component !== "FILES") {
+    if (level === "off") return "Komplett aus";
+    if (level === "create") return "Schreiben: nur neue Einträge (mit Lesen)";
+    if (level === "update" && (!(["verified", "partial"].includes(rowRightsState(row)))
+        || operations.includes("create"))) return "Lesen und Schreiben";
+  }
   if (level === "update" && !operations.includes("create")) return "Lesen und Ändern";
   if (level === "create" && row.scope.component === "FILES") {
     const creates = ["create_file", "mkdir"].filter(operation => operations.includes(operation));
@@ -775,8 +781,14 @@ function renderAccessRow(row, replacements, mode) {
   const unchanged = node("option", "Unverändert lassen"); unchanged.value = "";
   input.append(unchanged);
   const levels = allowedLevels(row);
-  for (const level of levels) {
-    const option = node("option", accessLevelLabel(row, level)); option.value = level;
+  const collection = scope.component !== "FILES";
+  const visibleLevels = collection ? ["off", "read", "create", "update"] : levels;
+  for (const level of visibleLevels) {
+    const available = levels.includes(level);
+    const option = node("option", accessLevelLabel(row, level)
+      + (available ? "" : " – derzeit nicht freigebbar"));
+    option.value = level;
+    option.disabled = !available;
     input.append(option);
   }
   input.disabled = !levels.length;
@@ -803,6 +815,23 @@ function renderAccessRow(row, replacements, mode) {
   const control = node("label", undefined, "access-control");
   control.append(node("span", "Zugriff ändern"), input);
   card.append(control);
+  if (collection) {
+    const measured = ["verified", "partial"].includes(rightsState);
+    card.append(node("p", "Lesen erlaubt das Anzeigen und Suchen. Lesen und Schreiben erlaubt zusätzlich "
+      + "das Erstellen und Ändern von Einträgen; Löschen ist nicht enthalten. Komplett aus entzieht den Zugriff. "
+      + "Unverändert lassen speichert keine Änderung für diese Ressource.", "muted"));
+    if (!measured) card.append(node("p", "Lesen und Schreiben sind gesperrt, weil keine aktuelle erfolgreiche "
+      + "Rechteprüfung vorliegt. Prüfe die Rechte erneut; dabei wird noch kein Zugriff freigegeben.", "muted"));
+    else if (!levels.includes("update")) card.append(node("p", "Nextcloud bestätigt für dieses Konto keine "
+      + "vollständigen Schreibrechte auf dieser Sammlung. Verfügbare Teilrechte stehen in der Auswahl. "
+      + "Falls du die Freigabe in Nextcloud geändert hast, prüfe die Rechte erneut.", "muted"));
+    const recheck = node("button", "Rechte erneut prüfen", "secondary");
+    recheck.type = "button";
+    recheck.disabled = !mayEditAccess();
+    recheck.addEventListener("click", () => run(refreshConnection));
+    card.append(recheck, node("p", "Prüft die verbundenen Ressourcen erneut und verwirft noch nicht gespeicherte "
+      + "Zugriffsänderungen. Wähle anschließend die gewünschte Stufe und bestätige die Vorschau.", "muted"));
+  }
   return card;
 }
 function renderAccess() {
@@ -1452,7 +1481,7 @@ $("apply").addEventListener("click", () => run(async () => {
   focusSetupTarget("connection-edit");
   message("Nextcloud-Verbindung gespeichert. Prüfe die Freigaben für den Agenten und die Talk-Einstellung separat.");
 }));
-$("refresh").addEventListener("click", () => run(async () => {
+async function refreshConnection() {
   clearAccessDraft();
   showFolder = null; window.clearTimeout(folderExpiryTimer); $("folders").replaceChildren();
   pendingDiagnostics("Benutzer und Ressourcen werden erneut auf dem Nextcloud-Server geprüft …");
@@ -1485,7 +1514,8 @@ $("refresh").addEventListener("click", () => run(async () => {
     return;
   }
   renderStatus(result, requestedAt); message("Ressourcen erneut erkannt. Angezeigte Einschränkungen bitte beachten.");
-}));
+}
+$("refresh").addEventListener("click", () => run(refreshConnection));
 function recordFolderMeasurement(path, row) {
   for (const prior of access.rows) {
     if (prior.scope.component !== "FILES" || prior.scope.path !== path || prior.scope.file_id === row?.scope.file_id) continue;

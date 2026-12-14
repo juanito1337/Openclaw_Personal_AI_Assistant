@@ -236,6 +236,18 @@ oder veralteter Messung bleibt die gespeicherte Auswahl sichtbar. Die
 Laufzeitbeobachtung steht separat je Ressource und bei Talk im Abschnitt
 **Chat-Dienst**.
 
+Bei Kalendern, Aufgabenlisten und Adressbuechern bleiben **Lesen**, **Lesen und
+Schreiben** und **Komplett aus** sichtbar. Die zusaetzliche eingeschraenkte
+Schreibstufe erlaubt nur neue Eintraege. Schreiben umfasst Erstellen und Aendern,
+kein Loeschen; sind nur Aenderungen erlaubt, wird die Stufe entsprechend benannt.
+Nicht bestaetigte Stufen sind deaktiviert statt ausgeblendet. Bei fehlenden oder
+veralteten Pruefungen **Rechte erneut pruefen** direkt an der Sammlung waehlen.
+Das verwendet die vorhandene Konto-/Ressourcenpruefung, verwirft ungespeicherte
+Zugriffsentwuerfe und erteilt selbst noch keine Freigabe. Anschliessend die
+gewuenschte Stufe auswaehlen und die Vorschau bestaetigen. Fehlen Schreibrechte
+auch nach erfolgreicher Pruefung, die Freigabe des verbundenen Kontos in
+Nextcloud kontrollieren.
+
 1. Die gewuenschten Zugriffsstufen pro Kalender, Aufgabenliste, Adressbuch oder
    Ordner auswaehlen. Eine gemischte CalDAV-Sammlung hat getrennte Zeilen fuer
    Kalender und Aufgabenliste. Gleichnamige Sammlungen lassen sich anhand ihrer

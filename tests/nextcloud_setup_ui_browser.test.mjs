@@ -1563,3 +1563,62 @@ test('empty template snapshot expires and is cleared on disconnect', async()=>{
     assert.equal($('invoice-layout-refresh').disabled,true);
   });
 });
+
+test('calendar access exposes read and write choices and rechecks expired rights before allowing them', async () => {
+  const current = accessCurrent();
+  const calendar = current.access.rows[0];
+  calendar.server = { ...calendar.server, state: 'stale', code: 'rights-stale' };
+  calendar.supported_levels = ['off'];
+  const refreshed = accessCurrent();
+  await withUi({ current, respond: (operation) => {
+    if (operation === 'connection.refresh') return refreshed;
+  } }, async ({ $, operations }) => {
+    const select = accessControls($).get('VEVENT');
+    assert.deepEqual(select.children.map(option => option.value), ['', 'off', 'read', 'create', 'update']);
+    assert.equal(select.children.find(option => option.value === 'read').disabled, true);
+    assert.equal(select.children.find(option => option.value === 'update').disabled, true);
+    const card = $('access-rows').children[0];
+    assert.match(card.textContent, /Lesen und Schreiben/);
+    assert.match(card.textContent, /Rechte erneut prüfen/);
+    const recheck = card.children.find(element => element.tag === 'button');
+    await recheck.trigger('click');
+    assert.equal(accessControls($).get('VEVENT').children.find(option => option.value === 'read').disabled, false);
+    await choose($, 'VEVENT', 'update');
+    assert.deepEqual(operations.map(operation => operation.operation), ['status', 'connection.refresh']);
+    assert.equal($('access-review').disabled, false);
+  });
+});
+
+test('read-only calendar keeps writing visibly unavailable after successful rights check', async () => {
+  const current = accessCurrent();
+  current.access.rows[0].server.operations = reading;
+  current.access.rows[0].supported_levels = ['off', 'read'];
+  await withUi({ current }, async ({ $ }) => {
+    const select = accessControls($).get('VEVENT');
+    assert.equal(select.children.find(option => option.value === 'read').disabled, false);
+    assert.equal(select.children.find(option => option.value === 'update').disabled, true);
+    assert.match($('access-rows').children[0].textContent, /Nextcloud.*Schreibrechte/);
+    await choose($, 'VEVENT', 'read');
+    assert.equal($('access-review').disabled, false);
+  });
+});
+
+
+test('failed calendar recheck keeps read and write disabled without saving a grant', async () => {
+  const current = accessCurrent();
+  current.access.rows[0].server = { operations: [], state: 'unverified', read_check: 'failed' };
+  current.access.rows[0].supported_levels = ['off'];
+  await withUi({ current, respond: (operation) => {
+    if (operation === 'connection.refresh') return { state: 'failed', account_id: current.account_id,
+      revision: current.revision, code: 'authentication-failed' };
+  } }, async ({ $, operations }) => {
+    const card = $('access-rows').children[0];
+    assert.match(card.textContent, /Lesen und Schreiben/);
+    await card.children.find(element => element.tag === 'button').trigger('click');
+    const select = accessControls($).get('VEVENT');
+    assert.equal(select.children.find(option => option.value === 'read').disabled, true);
+    assert.equal(select.children.find(option => option.value === 'update').disabled, true);
+    assert.equal(select.children.find(option => option.value === 'off').disabled, false);
+    assert.deepEqual(operations.map(operation => operation.operation), ['status', 'connection.refresh']);
+  });
+});

@@ -5,7 +5,7 @@
 35e7c1a83ee8f31a3dd54503d0132a15e998b573479ddad9fe7ca676b76aac24  ./.gitignore
 1b6baf17377ad89b09ac3596ef0092ea0171e85ca6109206f135b84744561150  ./.hadolint.yaml
 b4116f4adcebc89c287a6f7613b73f83ab4a796d9a2b5d15431944c845c8b628  ./AGENTS.md
-435046cfdbd370aa44e4b50de494984f73147da7eb1b293ac203c3f36c736abc  ./CHANGELOG.md
+aa66fe625ba98b22dce063d416029a3268b799fb692cfd18dd884f910e3dcbd4  ./CHANGELOG.md
 f38e641eaf48ada58510f6c6c1db64ee57390be2838493350b591f87f7e3908f  ./CONTRIBUTING.md
 e0d3bb6fa80eeac2aec6f7c95a425585ca1dd3b1df438105dfa774473cf167e7  ./Dockerfile
 dd2bd2aa9bed882e4a7942981299d0e87c70ac8ddd50ca67126eca0af0055e94  ./HEARTBEAT.md
@@ -42,7 +42,7 @@ de7e1b41e09549518157aba118fb371b76d7be30f3c13a460a815ef21f14cc42  ./docker/openc
 870d09f5559e661e817916375cc3a5c296ff2e3128c6c8fc6a0d2d4b9bc5d1db  ./docker/openclaw-personal-assistant-plugin/runtime.js
 60cc66c9c2c3256471962f5e2ac4feaf16f5702fea589557d1b05b7d256edb3c  ./docker/openclaw-personal-assistant-plugin/setup-launch.html
 f4176a8c092f8cec6eb432ced57ab6c5c14dfb9d81c39d3196dfb7703d305d6b  ./docker/openclaw-personal-assistant-plugin/setup-ui-auth.js
-0b97f395d61b3b576a6ae86fb4465271d07593f380d5863fc63b5dca1cee7caf  ./docker/openclaw-personal-assistant-plugin/setup-ui-browser.js
+cc08faaa2472a97425bd14fa79b310ce6714656a23c96ed1c0290216a0147f82  ./docker/openclaw-personal-assistant-plugin/setup-ui-browser.js
 cd415bbc7003818dc0d348ef32a6949456e3ad2f5dc1c4d2594162417d0ef262  ./docker/openclaw-personal-assistant-plugin/setup-ui.css
 251d83ae86741b33d216dc14d896310d33300f536adad13d18aad79e0ecd6756  ./docker/openclaw-personal-assistant-plugin/setup-ui.html
 b96500f00572824d9ca0273f25b32a0e39d580751d696603f053bbe316f0ba54  ./docker/openclaw-personal-assistant-plugin/setup-ui.js
@@ -136,7 +136,7 @@ fc6f8ba87557d5dce43a0f837a424f5451aa3d8d066d1fe1cde0593d72aa4c6e  ./docs/MONITOR
 b90c5fb638427af1ecf6df9ac23a8798c3e37ff552e6083fbdedb04ea083b66a  ./docs/NEXTCLOUD_ACCESS_ROADMAP.md
 7cd1646e6523b74bd425980f1a90f2f2b2c9eac668cb3c90f60538d0598c51fa  ./docs/NEXTCLOUD_FOUNDATION_VALIDATION.md
 0f4e70b34708f618aa58535932c35b6912e634c0ef65303395a7bd1c456453e0  ./docs/NEXTCLOUD_REUSE_COMPARISON.md
-879816fac68582cdbbf3df9a691c4f78ecbfc491ba6c90ea448a1cfd3c14d103  ./docs/NEXTCLOUD_SETUP_UI.md
+e8de0b6a00cb0a19ef9b6cf9affb38a444998b493e666eea8162e2338fb2a04e  ./docs/NEXTCLOUD_SETUP_UI.md
 e246a08dec2174c1594f0c5997467b2c61f54ee8bb2eb7755e6c4bfc4ecbd14a  ./docs/OLLAMA_JSON_RECOVERY.md
 3cf4b27e20ba4bba7fd0225881b6e97057019d8deed8ba099a7282cf917dad56  ./docs/OLLAMA_PRIORITY.md
 48e4fa6417fb7ea7c0200c28299d37e620f2637d8e1ab812b44bef76db255bbd  ./docs/PERFORMANCE_TELEMETRY.md
@@ -222,7 +222,7 @@ bd864419b42cf1774667121294d3707228cffff1590d498a814922179144c5ee  ./docs/archite
 755d0ad19c1948bb79295fe3e21ca280765ab7ca0d58e069111088c31ed3786f  ./docs/architecture/adr/README.md
 b0d6fa450fbf3ecd7ef78d04cdddf814557e586214fc10dad352f308119676d9  ./docs/architecture/clamd-operating-budget-m14.json
 d27b02d1ed286794ce453b80b4911bcbf476dfb08d005437510e5419f237203c  ./docs/architecture/compatibility-policy.json
-d7c231986e18f3c5f598b306c11e52c18249efb426f0a51d0d37c3be7caa577e  ./docs/architecture/component-inventory.json
+9833e36c7841ffcc822738b408c558b9fdeffad368109ae0c5d8d8a60999f5ef  ./docs/architecture/component-inventory.json
 254cc88e832c140d12bb0ca3dad5b7c8862ad8ae65cf2df27b413bdd9c9b0859  ./docs/architecture/external-components.json
 1f707ea0d3c63cf76a35d64fd62988a6f59c1c5e73fe7a09fe62fdb7901a919c  ./docs/architecture/image-baseline-m7.json
 b397cdaa70d5dbcd4bfd22ed503433570b67bb978059bd5916e8793d173807c3  ./docs/architecture/legacy-decisions.json
@@ -646,7 +646,7 @@ e762dfaa556230e9f436b8c3433ddc550bc9b073400c66eb5b81d014fd350191  ./tests/integr
 4479be534537f0ccab94f23ea93bb98685a0bcd1ac6a13d98490b7e889cb612b  ./tests/invoice_check_progress.test.mjs
 47577946a92d066d3634680b715bd6b6f6c3399f16673fdbbd7c3ec6cabe0e5a  ./tests/mypy-baseline.json
 2033d8756c0e03cd2f7e95992c8ef0e341c6a5ab26c0624025483536512f6d7a  ./tests/nextcloud_setup_ui.test.mjs
-003d3ae3dae138fa73dd44632721bcf475497912c7c05099ec4645c565f94d43  ./tests/nextcloud_setup_ui_browser.test.mjs
+bcea5dcb6bc28fe71c0443213944f8aa38ea07f474675d40a41e307f97f48a39  ./tests/nextcloud_setup_ui_browser.test.mjs
 d701886a906684c6d1d73f3b79dec0ccd7aba3bd4ea03104f7900d6370aada1a  ./tests/ruff-baseline.json
 806a719d1c35c297cd5cdc15ae85a22ef13d24c85f6824ad09b98e263b5f6608  ./tests/test-baseline.json
 2d54571dbc74ad41bae36f9d2fa696ed84e215c9a42289dc9ec2ca0ac55c8df6  ./tests/test_action_completion_m15.py

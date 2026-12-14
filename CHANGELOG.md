@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Kalender-/Sammlungsfreigaben im Nextcloud-Setup zeigen Lesen, Schreiben und
+  Komplett aus auch bei fehlenden Rechtebelegen. Gesperrte Stufen erhalten eine
+  Erklaerung und eine direkte erneute Rechtepruefung. Die Pruefung vergibt keine
+  Rechte; die bestehende Vorschau und explizite Speicherung bleiben erforderlich.
+
 - Persönliche Flug-/Reisesuchen verwenden einen gemeinsamen, quellengebundenen
   Suchpfad für Mail, Kalender und den freigegebenen Nextcloud-Dateiindex.
   Explizite Quellenauswahl und Ausschlüsse werden durchgesetzt. Teilfehler
