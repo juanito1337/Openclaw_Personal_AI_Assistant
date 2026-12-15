@@ -1622,3 +1622,43 @@ test('failed calendar recheck keeps read and write disabled without saving a gra
     assert.deepEqual(operations.map(operation => operation.operation), ['status', 'connection.refresh']);
   });
 });
+
+test('one bottom save flow collects all resource types and stores their confirmed changes together', async () => {
+  const current = accessCurrent();
+  const contact = { ...accessCalendar, resource_id: 'addressbook', component: 'VCARD' };
+  current.access.rows.push(accessRow(contact));
+  const edits = [
+    { scope: accessCalendar, level: 'read' }, { scope: accessTasks, level: 'update' },
+    { scope: accessFolder, level: 'off' }, { scope: contact, level: 'read' },
+  ];
+  const saved = { ...current, revision: 'connection-two', access: { ...current.access,
+    binding: { ...current.access.binding, policy_revision: 'policy-two' } } };
+  await withUi({ current, respond: (operation, parameters) => {
+    if (operation === 'access.preview') {
+      assert.deepEqual(parameters.edits, edits);
+      return accessPreview(current, edits);
+    }
+    if (operation === 'access.apply') return saved;
+  } }, async ({ $, html, operations }) => {
+    assert.ok(html.indexOf('id="access-save"') > html.indexOf('id="access-more"'));
+    assert.equal($('panel-access').children.at(-1), $('access-section'));
+    assert.match($('access-save-summary').textContent, /Keine ungespeicherten/);
+    assert.equal($('access-review').disabled, true);
+    for (const edit of edits) await choose($, edit.scope.component, edit.level);
+    assert.match($('access-save-summary').textContent, /4 Ressourcen/);
+    for (const row of $('access-rows').children) {
+      const jump = row.children.find(element => element.tag === 'a' && element.href === '#access-save-heading');
+      assert.ok(jump);
+      await jump.trigger('click');
+      assert.equal($('access-save-heading').focused, true);
+    }
+    await $('access-review').trigger('click');
+    assert.equal($('access-review').hidden, true);
+    assert.equal(operations.filter(item => item.operation === 'access.apply').length, 0);
+    $('access-confirm').checked = true; await $('access-confirm').trigger('change');
+    await $('access-apply').trigger('click');
+    assert.equal(operations.filter(item => item.operation === 'access.apply').length, 1);
+    assert.equal($('access-review').hidden, false);
+    assert.match($('access-save-summary').textContent, /Keine ungespeicherten/);
+  });
+});

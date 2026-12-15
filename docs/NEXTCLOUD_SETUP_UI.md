@@ -259,9 +259,14 @@ Nextcloud kontrollieren.
    erstellen**. Die angebotene Stufe richtet sich nach den einzeln gemessenen
    Rechten. Eine neue Ordner-ID am selben Pfad braucht ihre eigene Freigabe. Fuer
    positive Rechte am Kontohauptordner die gesonderte Bestaetigung markieren.
-3. **Aenderungen pruefen** waehlen und die Operationen vorher und nachher,
-   betroffene Ablaeufe sowie zurueckgehaltene Rechte pruefen. Erst nach der
-   ausdruecklichen Bestaetigung **Zugriff speichern** waehlen. Die Freigaben
+3. Ganz unten **Alle Zugriffsänderungen speichern …** waehlen. Der gemeinsame
+   Bereich zeigt die Anzahl der geaenderten Ressourcen. Jede Ressourcenkarte
+   fuehrt ueber **Auswahl gemeinsam speichern** dorthin. Die Auswahl von Kalendern,
+   Aufgabenlisten, Adressbuechern und Ordnern wird zusammen uebernommen, auch von
+   zuvor geladenen Seiten. Unveraenderte Ressourcen behalten ihre Rechte.
+   In der gemeinsamen Vorschau die Operationen vorher und nachher, betroffene
+   Ablaeufe sowie zurueckgehaltene Rechte pruefen. Nach dem Bestaetigungshaekchen
+   **Jetzt alle Änderungen speichern** waehlen. Die Freigaben
    beschraenken den Agenten. Die Nextcloud-Serverrechte und die fachlichen
    Einzelbestaetigungen werden weiterhin separat geprueft.
 

@@ -53,14 +53,19 @@
 <p class="muted">Kalender und Aufgabenlisten kannst du auch dann getrennt freigeben, wenn sie zur selben CalDAV-Sammlung gehören. Bei Dateien bedeutet C „Dateien erstellen“, K „Unterordner erstellen“. Beide Rechte werden getrennt geprüft.</p>
 <div id="access-rows" class="access-rows"></div>
 <button id="access-more" class="secondary" type="button" hidden>Weitere Ressourcen laden</button>
+<section id="access-save" class="access-save" aria-labelledby="access-save-heading">
+<h3 id="access-save-heading" tabindex="-1">Alle Zugriffsänderungen speichern</h3>
+<p id="access-save-summary" role="status" aria-live="polite"></p>
+<p class="muted">Gilt gemeinsam für deine Auswahl bei Kalendern, Aufgabenlisten, Adressbüchern und Ordnern, auch auf zuvor geladenen Seiten. Der nächste Schritt zeigt alle Änderungen zur Bestätigung. Unveränderte Ressourcen behalten ihre gespeicherten Rechte.</p>
 <label id="access-root-wrap" class="choice" hidden><input id="access-root" type="checkbox" autocomplete="off"> Ich bestätige die Freigabe am Kontohauptordner. Sie kann alle Unterordner umfassen, für die keine engere Regel gilt.</label>
-<button id="access-review" class="secondary" type="button" disabled>Änderungen prüfen</button>
+<button id="access-review" type="button" disabled>Alle Zugriffsänderungen speichern …</button>
 <div id="access-review-panel" class="access-review" aria-labelledby="access-review-heading" hidden>
 <h3 id="access-review-heading" tabindex="-1">Vorschau der Zugriffsänderungen</h3>
 <div id="access-diff" aria-live="polite"></div>
 <label class="choice"><input id="access-confirm" type="checkbox" autocomplete="off"> Ich bestätige die angezeigten Änderungen für dieses Konto.</label>
-<button id="access-apply" type="button" disabled>Zugriff speichern</button>
+<button id="access-apply" type="button" disabled>Jetzt alle Änderungen speichern</button>
 </div>
+</section>
 </div>
 </section>
 </div>

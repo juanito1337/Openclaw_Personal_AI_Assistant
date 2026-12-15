@@ -48,6 +48,8 @@ selectSetupTab("overview");
 function renderTabAvailability() {
   const previewPanel = $(state.ready ? "panel-connection" : "panel-access");
   if ($("preview-section").parentElement !== previewPanel) previewPanel.append($("preview-section"));
+  // Discovery is informational; the editable list and shared save action come last.
+  if (!state.ready) previewPanel.append($("access-section"));
   for (const [key, section] of [["access", "access-section"], ["files", "folders-section"], ["invoices", "invoices-section"], ["talk", "talk-section"]]) {
     const hint = $(key + "-unavailable");
     hint.hidden = state.authenticated && !$(section).hidden;
@@ -683,6 +685,7 @@ function clearAccessPreview() {
   $("access-confirm").checked = false;
   $("access-apply").disabled = true;
   $("access-review-panel").hidden = true;
+  $("access-review").hidden = false;
   $("access-diff").replaceChildren();
 }
 function clearAccessDraft() {
@@ -729,6 +732,12 @@ function mayEditAccess() {
     && ["active", "legacy"].includes(state.current?.access?.mode);
 }
 function updateAccessControls() {
+  const count = access.edits.size;
+  $("access-save-summary").textContent = count
+    ? `${count} ${count === 1 ? "Ressource mit einer ungespeicherten Änderung" : "Ressourcen mit ungespeicherten Änderungen"}. Alle werden gemeinsam gespeichert.`
+    : state.current?.access?.mode === "legacy"
+      ? "Bisherige Freigaben gemeinsam prüfen und übernehmen."
+      : "Keine ungespeicherten Zugriffsänderungen. Wähle oben bei den gewünschten Ressourcen eine Zugriffsstufe.";
   const rootEdit = [...access.edits.values()].find(edit => edit.scope.path === "");
   const legacyRoot = !rootEdit && state.current?.access?.mode === "legacy"
     && access.rows.some(row => row.scope.path === "" && allowedLevels(row).includes("read"));
@@ -815,6 +824,13 @@ function renderAccessRow(row, replacements, mode) {
   const control = node("label", undefined, "access-control");
   control.append(node("span", "Zugriff ändern"), input);
   card.append(control);
+  const saveLink = node("a", "Auswahl gemeinsam speichern ↓");
+  saveLink.href = "#access-save-heading";
+  saveLink.addEventListener("click", event => {
+    event.preventDefault();
+    focusSetupTarget("access-save-heading");
+  });
+  card.append(saveLink);
   if (collection) {
     const measured = ["verified", "partial"].includes(rightsState);
     card.append(node("p", "Lesen erlaubt das Anzeigen und Suchen. Lesen und Schreiben erlaubt zusätzlich "
@@ -925,6 +941,8 @@ function renderAccessPreview(result, params) {
     appendAccessCodes(target, result.withheld.map(item => item.code));
   }
   $("access-review-panel").hidden = false;
+  $("access-review").hidden = true;
+  updateAccessControls();
   $("access-review-heading").focus?.();
 }
 function expireAccessPreview() {

@@ -87,3 +87,9 @@ body[data-control-ui-base-path] main { max-width: 1140px; padding-top: 24px; }
 #folders button { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 
 #invoice-progress { width: 100%; max-width: 36rem; height: 1.2rem; }
+
+/* One shared commit point for every resource type and loaded page. */
+.access-save { margin-top: 24px; padding: 20px; border: 2px solid var(--accent); border-radius: 12px; background: var(--card); }
+.access-save > h3 { margin-top: 0; }
+.access-save > button { width: 100%; }
+.access-row > a { display: inline-block; margin: 8px 0; }

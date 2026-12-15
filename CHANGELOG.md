@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Gemeinsamer Speicherbereich unter allen Nextcloud-Zugriffen: zeigt ausstehende
+  Aenderungen fuer Kalender, Aufgaben, Kontakte und Ordner; jede Ressourcenkarte
+  verlinkt dorthin. Eine gemeinsame Vorschau und Bestaetigung speichert die Auswahl
+  zusammen. Die reine Erkennungsliste steht vor dem bearbeitbaren Bereich.
+
 - Kalender-/Sammlungsfreigaben im Nextcloud-Setup zeigen Lesen, Schreiben und
   Komplett aus auch bei fehlenden Rechtebelegen. Gesperrte Stufen erhalten eine
   Erklaerung und eine direkte erneute Rechtepruefung. Die Pruefung vergibt keine
